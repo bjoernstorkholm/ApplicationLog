@@ -37,7 +37,7 @@
                 <ColumnDefinition x:Name="PreviewColumn" Width="64*" MinWidth="340" />
             </Grid.ColumnDefinitions>
             <Border Background="#FAFCFB" Padding="16">
-                <DockPanel x:Name="TreePane" PreviewMouseWheel="TreeZoomWheel">
+                <DockPanel x:Name="TreePane" PreviewMouseWheel="TreeZoomWheel" SizeChanged="TreeToolbarSizeChanged">
                     <StackPanel DockPanel.Dock="Top">
                         <WrapPanel>
                             <TextBlock x:Name="TreeTitle" Text="Folders and files" FontSize="17"
@@ -49,7 +49,7 @@
                                          AutomationProperties.Name="Applications folder path" />
                             </DockPanel>
                         </WrapPanel>
-                        <Grid Margin="0,10,0,10" SizeChanged="TreeToolbarSizeChanged">
+                        <Grid Margin="0,10,0,10">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
@@ -58,15 +58,17 @@
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <StackPanel x:Name="TreeSortControls" Orientation="Horizontal">
-                                <Label Content="_Sort by" Target="{Binding ElementName=SortOrder}"
+                            <DockPanel x:Name="TreeSortControls">
+                                <Label x:Name="SortLabel" DockPanel.Dock="Left" Content="_Sort by" Target="{Binding ElementName=SortByName}"
                                        Padding="0,0,6,0" VerticalAlignment="Center" />
-                                <ComboBox x:Name="SortOrder" Width="110" VerticalAlignment="Center"
-                                          SelectedIndex="0" SelectionChanged="SortOrderChanged">
-                                    <ComboBoxItem Content="Name" />
-                                    <ComboBoxItem Content="Date modified" />
-                                </ComboBox>
-                            </StackPanel>
+                                <WrapPanel KeyboardNavigation.DirectionalNavigation="Cycle"
+                                            AutomationProperties.Name="Folder tree sort order">
+                                    <RadioButton x:Name="SortByName" GroupName="TreeSortOrder" Content="Name"
+                                                 IsChecked="True" Margin="0,0,10,0" Checked="SortOrderChanged" Click="SortOptionClicked" />
+                                    <RadioButton x:Name="SortByDate" GroupName="TreeSortOrder" Content="Date modified"
+                                                 Checked="SortOrderChanged" Click="SortOptionClicked" />
+                                </WrapPanel>
+                            </DockPanel>
                             <StackPanel x:Name="TreeZoomControls" Grid.Column="1" Orientation="Horizontal"
                                         HorizontalAlignment="Right" VerticalAlignment="Center" Margin="8,0,0,0">
                                 <Button x:Name="TreeZoomOutButton" Content="−" MinWidth="26" Click="TreeZoomOut"

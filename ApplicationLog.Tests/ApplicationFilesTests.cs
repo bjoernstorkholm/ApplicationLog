@@ -146,4 +146,41 @@ public sealed class ApplicationFilesTests
         Assert.Throws<FileNotFoundException>(() => files.ReadOfficePreview("Nested/../Resume.DOCX"));
         Assert.Throws<NotSupportedException>(() => files.ReadOfficePreview("Legacy.doc"));
     }
+
+    [Theory]
+    [InlineData(false, "alpha.txt", "Zebra.txt")]
+    [InlineData(true, "Zebra.txt", "alpha.txt")]
+    public void NestedSortKeepsSelectedPathAndAppliesTheRequestedOrder(bool byDate, string first, string second)
+    {
+        using TestDirectory fixtures = new();
+        string alpha = fixtures.CreateText("Nested/alpha.txt", "");
+        string zebra = fixtures.CreateText("Nested/Zebra.txt", "");
+        DateTime old = new(2024, 1, 2, 12, 0, 0, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(alpha, old);
+        File.SetLastWriteTimeUtc(zebra, old.AddDays(1));
+        ApplicationFiles files = new(fixtures.Path);
+        string selectedPath = Path.Combine("Nested", "Zebra.txt");
+
+        Assert.Equal(new[] { first, second }, files.List("Nested", byDate).Select(entry => entry.Name));
+        Assert.Equal(selectedPath, files.Describe(selectedPath).RelativePath);
+    }
+
+    [Fact]
+    public void DateSortUsesNamesToBreakTiesAndDoesNotPinAFolderNamedLog()
+    {
+        using TestDirectory fixtures = new();
+        string folder = fixtures.CreateFolder("log.txt");
+        string alpha = fixtures.CreateFolder("Alpha");
+        string older = fixtures.CreateText("Zebra.txt", "");
+        string newer = fixtures.CreateText("beta.txt", "");
+        DateTime timestamp = new(2024, 1, 2, 12, 0, 0, DateTimeKind.Utc);
+        Directory.SetLastWriteTimeUtc(folder, timestamp);
+        Directory.SetLastWriteTimeUtc(alpha, timestamp);
+        File.SetLastWriteTimeUtc(older, timestamp);
+        File.SetLastWriteTimeUtc(newer, timestamp);
+        ApplicationFiles files = new(fixtures.Path);
+
+        Assert.Equal(new[] { "Alpha", "log.txt", "beta.txt", "Zebra.txt" },
+            files.List("", sortByDate: true).Select(entry => entry.Name));
+    }
 }

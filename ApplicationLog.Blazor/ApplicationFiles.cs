@@ -21,7 +21,8 @@ public sealed class ApplicationFiles(string root)
         IOrderedEnumerable<FileEntry> entries = directory.EnumerateFileSystemInfos()
             .Where(entry => (entry.Attributes & FileAttributes.ReparsePoint) == 0)
             .Select(entry => new FileEntry(entry.Name, Path.GetRelativePath(Root, entry.FullName),
-                entry is DirectoryInfo, entry.LastWriteTime))
+                entry is DirectoryInfo, entry is DirectoryInfo folder
+                    ? FolderModification.GetLastWriteTime(folder) : entry.LastWriteTime))
             .OrderByDescending(entry => !entry.IsFolder &&
                 string.Equals(entry.Name, "log.txt", StringComparison.OrdinalIgnoreCase))
             .ThenByDescending(entry => entry.IsFolder);
@@ -43,9 +44,13 @@ public sealed class ApplicationFiles(string root)
     {
         string path = Resolve(relativePath);
         FileAttributes attributes = File.GetAttributes(path);
+        bool isFolder = (attributes & FileAttributes.Directory) != 0;
+        DateTime modified = isFolder
+            ? FolderModification.GetLastWriteTime(new DirectoryInfo(path))
+            : File.GetLastWriteTime(path);
+
         return new FileEntry(Path.GetFileName(Path.TrimEndingDirectorySeparator(path)),
-            Path.GetRelativePath(Root, path), (attributes & FileAttributes.Directory) != 0,
-            File.GetLastWriteTime(path));
+            Path.GetRelativePath(Root, path), isFolder, modified);
     }
 
     public void OpenRootOnDesktop()

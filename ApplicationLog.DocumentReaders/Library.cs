@@ -19,8 +19,12 @@ public sealed class Library(string root)
         string fullPath = Resolve(path);
         FileAttributes attributes = File.GetAttributes(fullPath);
 
-        return new Entry(path, Path.GetFileName(Path.TrimEndingDirectorySeparator(fullPath)),
-            attributes.HasFlag(FileAttributes.Directory), File.GetLastWriteTime(fullPath));
+        bool isFolder = attributes.HasFlag(FileAttributes.Directory);
+        DateTime modified = isFolder
+            ? FolderModification.GetLastWriteTime(new DirectoryInfo(fullPath))
+            : File.GetLastWriteTime(fullPath);
+
+        return new Entry(path, Path.GetFileName(Path.TrimEndingDirectorySeparator(fullPath)), isFolder, modified);
     }
 
     public Entry[] List(string path, TreeSortOrder sortOrder = TreeSortOrder.Name) =>
@@ -30,7 +34,8 @@ public sealed class Library(string root)
                 AttributesToSkip = FileAttributes.ReparsePoint
             })
             .Select(item => new Entry(Path.GetRelativePath(Root, item.FullName), item.Name,
-                item is DirectoryInfo, item.LastWriteTime)), sortOrder);
+                item is DirectoryInfo, item is DirectoryInfo folder
+                    ? FolderModification.GetLastWriteTime(folder) : item.LastWriteTime)), sortOrder);
 
     internal static Entry[] SortEntries(IEnumerable<Entry> entries, TreeSortOrder sortOrder)
     {

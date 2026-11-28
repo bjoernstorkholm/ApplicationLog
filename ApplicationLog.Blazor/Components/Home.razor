@@ -25,12 +25,14 @@
                 </div>
             </div>
             <div class="tree-toolbar">
-                <label for="tree-sort">Sort by</label>
+                <span id="tree-sort-label">Sort by</span>
                 <div class="tree-toolbar-controls">
-                    <select class="sort-select" id="tree-sort" value="@(_state.SortByDate ? "date" : "name")" @onchange="ChangeSort">
-                        <option value="name">Name</option>
-                        <option value="date">Date modified</option>
-                    </select>
+                    <div class="sort-options" role="radiogroup" aria-labelledby="tree-sort-label">
+                        <label><input type="radio" name="tree-sort" value="name" checked="@(!_state.SortByDate)"
+                                      @onclick="() => ChangeSort(false)" /> Name</label>
+                        <label><input type="radio" name="tree-sort" value="date" checked="@_state.SortByDate"
+                                      @onclick="() => ChangeSort(true)" /> Date modified</label>
+                    </div>
                     <div class="zoom-controls" role="group" aria-label="Folder tree zoom">
                         <button type="button" aria-label="Zoom out in the folder tree"
                                 disabled="@(_state.TreeZoom == MinZoom)" @onclick="() => ChangeZoom(TreePane, -1)">−</button>
@@ -314,11 +316,14 @@
         _savePending = true;
     }
 
-    private void ChangeSort(ChangeEventArgs args)
+    private void ChangeSort(bool sortByDate)
     {
-        _state.SortByDate = string.Equals(args.Value as string, "date", StringComparison.Ordinal);
-        ReadRoot();
         _revealTreeSelection = true;
+        if (_state.SortByDate == sortByDate)
+            return;
+
+        _state.SortByDate = sortByDate;
+        ReadRoot();
         _savePending = true;
     }
 

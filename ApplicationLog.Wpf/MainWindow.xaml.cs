@@ -41,12 +41,12 @@ public partial class MainWindow : Window
         _library = library;
         _sessionPath = sessionPath;
         InitializeComponent();
-        SortOrder.DropDownClosed += (_, _) => RevealSelectedTreeRow();
         _emptyPreview = PreviewPane.Content;
         RootPath.Text = library.Root;
         WindowSession session = WindowSession.Load(_sessionPath);
         RestoreWindowLayout(session);
-        SortOrder.SelectedIndex = session.SortIndex == 1 ? 1 : 0;
+        if (session.SortIndex == 1)
+            SortByDate.IsChecked = true;
         SetTreeZoom(session.TreeZoom ?? DefaultZoom);
         _previewZoom = Math.Clamp(session.PreviewZoom ?? DefaultZoom, MinimumZoom, MaximumZoom);
         RefreshTree();
@@ -216,7 +216,7 @@ public partial class MainWindow : Window
         return null;
     }
 
-    private TreeSortOrder CurrentSort => SortOrder.SelectedIndex == 1
+    private TreeSortOrder CurrentSort => SortByDate.IsChecked == true
         ? TreeSortOrder.DateModified
         : TreeSortOrder.Name;
 
@@ -382,7 +382,7 @@ public partial class MainWindow : Window
         });
     }
 
-    private void SortOrderChanged(object sender, SelectionChangedEventArgs e)
+    private void SortOrderChanged(object sender, RoutedEventArgs e)
     {
         if (_root is null)
             return;
@@ -395,14 +395,15 @@ public partial class MainWindow : Window
             if (treePath is not null)
                 RestoreTreePath(treePath);
 
-            if (!SortOrder.IsDropDownOpen)
-                RevealSelectedTreeRow();
+            RevealSelectedTreeRow();
         }
         finally
         {
             _updatingTree = false;
         }
     }
+
+    private void SortOptionClicked(object sender, RoutedEventArgs e) => RevealSelectedTreeRow();
 
     private void SortChildren(TreeViewItem parent)
     {
@@ -565,18 +566,24 @@ public partial class MainWindow : Window
 
     private void TreeToolbarSizeChanged(object sender, SizeChangedEventArgs e)
     {
+        if (!e.WidthChanged)
+            return;
+
         Size unconstrained = new Size(double.PositiveInfinity, double.PositiveInfinity);
-        // Measure at natural widths so the current layout cannot hide the width needed for a single row.
-        TreeSortControls.Measure(unconstrained);
+        SortLabel.Measure(unconstrained);
+        SortByName.Measure(unconstrained);
+        SortByDate.Measure(unconstrained);
         TreeZoomControls.Measure(unconstrained);
+        double sortWidth = SortLabel.DesiredSize.Width + SortByName.DesiredSize.Width + SortByDate.DesiredSize.Width;
         double zoomWidth = TreeZoomControls.DesiredSize.Width - TreeZoomControls.Margin.Left;
-        bool wraps = e.NewSize.Width < TreeSortControls.DesiredSize.Width + 8 + zoomWidth;
+        bool wraps = e.NewSize.Width < sortWidth + 8 + zoomWidth;
+        TreeSortControls.MaxWidth = e.NewSize.Width;
         Grid.SetRow(TreeZoomControls, wraps ? 1 : 0);
         Grid.SetColumn(TreeZoomControls, wraps ? 0 : 1);
         Grid.SetColumnSpan(TreeZoomControls, wraps ? 2 : 1);
         TreeZoomControls.HorizontalAlignment = wraps ? HorizontalAlignment.Left : HorizontalAlignment.Right;
-        double dropdownLeft = TreeSortControls.DesiredSize.Width - SortOrder.DesiredSize.Width;
-        TreeZoomControls.Margin = wraps ? new Thickness(dropdownLeft, 6, 0, 0) : new Thickness(8, 0, 0, 0);
+        double sortOptionsLeft = SortLabel.DesiredSize.Width;
+        TreeZoomControls.Margin = wraps ? new Thickness(sortOptionsLeft, 6, 0, 0) : new Thickness(8, 0, 0, 0);
     }
 
     private void RevealSelectedTreeRow()
@@ -713,7 +720,7 @@ public partial class MainWindow : Window
             PreviewZoom = _previewZoom,
             TreePath = SelectedTreePath,
             PreviewPath = _selected?.Path,
-            SortIndex = SortOrder.SelectedIndex,
+            SortIndex = CurrentSort == TreeSortOrder.DateModified ? 1 : 0,
             ExpandedFolders = _root is null ? null : ExpandedFolders(_root).ToArray(),
             TreeHorizontalOffset = tree?.HorizontalOffset,
             TreeVerticalOffset = tree?.VerticalOffset,
