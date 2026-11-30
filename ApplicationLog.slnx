@@ -1,4 +1,8 @@
 <Solution>
+  <Folder Name="/Agents/">
+    <File Path="AGENTS.md" />
+    <File Path="CLAUDE.md" />
+  </Folder>
   <Project Path="ApplicationLog.Blazor/ApplicationLog.Blazor.csproj" />
   <Project Path="ApplicationLog.Wpf/ApplicationLog.Wpf.csproj" />
   <Project Path="ApplicationLog.Tests/ApplicationLog.Tests.csproj" />
