@@ -135,6 +135,7 @@ h1, h2, h3, p { margin: 0; }
 }
 .sort-options { display: flex; flex-wrap: wrap; min-width: 0; gap: .2rem .65rem; }
 .sort-options label { display: flex; align-items: center; gap: .3rem; white-space: nowrap; cursor: pointer; }
+.sort-options label:first-child { min-inline-size: 7em; }
 .sort-options input { margin: 0; accent-color: #146451; }
 .zoom-controls {
     display: inline-flex;

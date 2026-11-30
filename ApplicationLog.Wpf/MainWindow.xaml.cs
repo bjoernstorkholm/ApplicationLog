@@ -318,6 +318,8 @@ public partial class MainWindow : Window
             return;
 
         string? selection = SelectedTreePath;
+        bool keepSelectedFolderExpanded = matches is null &&
+            FileTree.SelectedItem is TreeViewItem { IsExpanded: true, Tag: Entry { Folder: true } };
         if (_searchPaths is null)
         {
             _expandedBeforeSearch = ExpandedFolders(_root).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -332,6 +334,13 @@ public partial class MainWindow : Window
         }
         _searchPaths = matches;
         HashSet<string>? expanded = matches is null ? _expandedBeforeSearch : null;
+        if (keepSelectedFolderExpanded && selection is not null && selection != ".")
+        {
+            expanded?.RemoveWhere(path => path != "." &&
+                !string.Equals(path, selection, StringComparison.OrdinalIgnoreCase) &&
+                !selection.StartsWith(path + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) &&
+                !path.StartsWith(selection + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+        }
 
         _updatingTree = true;
         try
@@ -352,6 +361,12 @@ public partial class MainWindow : Window
                 (string.IsNullOrEmpty(Path.GetDirectoryName(selection)) && matches.Contains(selection))))
             {
                 RestoreTreePath(selection);
+                if (keepSelectedFolderExpanded &&
+                    FileTree.SelectedItem is TreeViewItem { IsExpanded: false, Tag: Entry { Folder: true } folder } selected)
+                {
+                    LoadChildren(selected, folder);
+                    selected.IsExpanded = true;
+                }
                 if (session is null)
                     RevealSelectedTreeRow();
             }
@@ -482,6 +497,9 @@ public partial class MainWindow : Window
                         sibling.IsExpanded = false;
                 }
             }
+
+            if (_searchPaths is not null && _searchPaths.Contains(entry.Path))
+                item.IsSelected = true;
 
             LoadChildren(item, entry);
             RestoreVisibleSelection(item, treePath);

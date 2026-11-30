@@ -357,6 +357,32 @@
 
     private void ApplySearch()
     {
+        if (string.IsNullOrWhiteSpace(SearchText) && _searchPaths is not null)
+        {
+            if (_state.SelectedTreePath is string selection && _searchPaths.Contains(selection))
+            {
+                if (_searchExpandedFolders.Contains(selection))
+                {
+                    _expandedFolders.RemoveWhere(path =>
+                        !string.Equals(path, selection, StringComparison.OrdinalIgnoreCase) &&
+                        !selection.StartsWith(path + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) &&
+                        !path.StartsWith(selection + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+                    _expandedFolders.Add(selection);
+                }
+
+                string? parent = Path.GetDirectoryName(selection);
+                while (!string.IsNullOrEmpty(parent))
+                {
+                    _expandedFolders.Add(parent);
+                    parent = Path.GetDirectoryName(parent);
+                }
+
+                _state.ExpandedFolders = _expandedFolders.ToArray();
+            }
+
+            _revealTreeSelection = true;
+        }
+
         _searchExpandedFolders.Clear();
         _searchPaths = null;
         _searchError = null;

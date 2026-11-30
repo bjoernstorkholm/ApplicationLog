@@ -84,7 +84,8 @@
                                     <WrapPanel Grid.Column="1" KeyboardNavigation.DirectionalNavigation="Cycle"
                                                 AutomationProperties.Name="Folder tree sort order">
                                         <RadioButton x:Name="SortByName" GroupName="TreeSortOrder" Content="Name"
-                                                     IsChecked="True" Margin="0,0,10,0" Checked="SortOrderChanged" Click="SortOptionClicked" />
+                                                     IsChecked="True" MinWidth="{Binding ActualWidth, ElementName=SortAscending}"
+                                                     Margin="0,0,10,0" Checked="SortOrderChanged" Click="SortOptionClicked" />
                                         <RadioButton x:Name="SortByDate" GroupName="TreeSortOrder" Content="Date modified"
                                                      Checked="SortOrderChanged" Click="SortOptionClicked" />
                                     </WrapPanel>
