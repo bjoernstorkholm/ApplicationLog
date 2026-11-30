@@ -8,7 +8,7 @@ public sealed class FolderModificationTests
     private static readonly DateTime Later = Earlier.AddDays(1);
 
     [Fact]
-    public void BothAppsUseNewestNonLogFileInSubfoldersForDateSorting()
+    public void BothAppsUseNewestFileIncludingLogsInSubfoldersForDateSorting()
     {
         using TestDirectory fixtures = new();
         string directFile = fixtures.CreateText("Alpha/direct.txt", "");
@@ -24,18 +24,18 @@ public sealed class FolderModificationTests
         Library wpf = new(fixtures.Path);
         ApplicationFiles blazor = new(fixtures.Path);
 
-        Assert.Equal(new[] { "Zebra", "Alpha" }, wpf.List(".", TreeSortOrder.DateModified).Select(item => item.Name));
-        Assert.Equal(new[] { "Zebra", "Alpha" }, blazor.List("", sortByDate: true).Select(item => item.Name));
-        Assert.Equal(Later, wpf.Describe("Alpha").Modified.ToUniversalTime());
-        Assert.Equal(Later, blazor.Describe("Alpha").Modified.ToUniversalTime());
-        Assert.Equal(Later, wpf.List(".").Single(item => item.Name == "Alpha").Modified.ToUniversalTime());
-        Assert.Equal(Later, blazor.List("").Single(item => item.Name == "Alpha").Modified.ToUniversalTime());
+        Assert.Equal(new[] { "Alpha", "Zebra" }, wpf.List(".", TreeSortOrder.DateModified).Select(item => item.Name));
+        Assert.Equal(new[] { "Alpha", "Zebra" }, blazor.List("", sortByDate: true).Select(item => item.Name));
+        Assert.Equal(Later.AddDays(10), wpf.Describe("Alpha").Modified.ToUniversalTime());
+        Assert.Equal(Later.AddDays(10), blazor.Describe("Alpha").Modified.ToUniversalTime());
+        Assert.Equal(Later.AddDays(10), wpf.List(".").Single(item => item.Name == "Alpha").Modified.ToUniversalTime());
+        Assert.Equal(Later.AddDays(10), blazor.List("").Single(item => item.Name == "Alpha").Modified.ToUniversalTime());
     }
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void EmptyOrLogOnlyFoldersUseTheirOwnTimestamp(bool withLog)
+    public void EmptyFoldersUseTheirOwnTimestampAndLogOnlyFoldersUseTheLog(bool withLog)
     {
         using TestDirectory fixtures = new();
         string folder = fixtures.CreateFolder("Empty");
@@ -47,7 +47,21 @@ public sealed class FolderModificationTests
 
         Directory.SetLastWriteTimeUtc(folder, Earlier);
 
-        Assert.Equal(Earlier, new Library(fixtures.Path).Describe("Empty").Modified.ToUniversalTime());
-        Assert.Equal(Earlier, new ApplicationFiles(fixtures.Path).Describe("Empty").Modified.ToUniversalTime());
+        Assert.Equal(withLog ? Later : Earlier, new Library(fixtures.Path).Describe("Empty").Modified.ToUniversalTime());
+        Assert.Equal(withLog ? Later : Earlier, new ApplicationFiles(fixtures.Path).Describe("Empty").Modified.ToUniversalTime());
+    }
+
+    [Fact]
+    public void WpfRootAndSubfoldersUseLatestFileIncludingLogs()
+    {
+        using TestDirectory fixtures = new();
+        string document = fixtures.CreateText("Nested/document.pdf", "");
+        string log = fixtures.CreateText("Nested/log.txt", "");
+        File.SetLastWriteTimeUtc(document, Earlier);
+        File.SetLastWriteTimeUtc(log, Later);
+        Library library = new(fixtures.Path);
+
+        Assert.Equal(Later, library.Describe(".").Modified.ToUniversalTime());
+        Assert.Equal(Later, library.Describe("Nested").Modified.ToUniversalTime());
     }
 }

@@ -11,9 +11,6 @@ public static class FolderModification
             AttributesToSkip = FileAttributes.ReparsePoint
         }))
         {
-            if (string.Equals(file.Name, "log.txt", StringComparison.OrdinalIgnoreCase))
-                continue;
-
             DateTime modified = file.LastWriteTimeUtc;
             if (latest is null || modified > latest.Value)
                 latest = modified;
