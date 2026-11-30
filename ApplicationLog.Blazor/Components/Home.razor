@@ -427,6 +427,30 @@
         _savePending = true;
     }
 
+    [JSInvokable]
+    public Task SelectTreeRow(string path) => InvokeAsync(() =>
+    {
+        if (_searchPaths is not null && !_searchPaths.Contains(path))
+            return;
+
+        FileEntry? entry = TryDescribe(path);
+        if (entry is null)
+            return;
+
+        if (entry.IsFolder)
+        {
+            _state.SelectedTreePath = entry.RelativePath;
+            _savePending = true;
+        }
+        else
+        {
+            Select(entry);
+        }
+
+        _revealTreeSelection = true;
+        StateHasChanged();
+    });
+
     private void Select(FileEntry entry)
     {
         _state.SelectedTreePath = entry.RelativePath;

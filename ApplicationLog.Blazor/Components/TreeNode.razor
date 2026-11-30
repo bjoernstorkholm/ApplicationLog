@@ -4,7 +4,7 @@
 <li>
     @if (Entry.IsFolder)
     {
-        <button type="button" class="tree-row folder" aria-expanded="@(_expanded ? "true" : "false")"
+        <button type="button" class="tree-row folder" data-tree-path="@Entry.RelativePath" aria-expanded="@(_expanded ? "true" : "false")"
                 aria-pressed="@Selected" @onclick="() => OnToggle.InvokeAsync(Entry)">
             <span class="tree-icon" aria-hidden="true">@(_expanded ? "▾" : "▸")</span>
             <span><time class="tree-date" datetime="@Timestamp">@Modified</time> @Entry.Name</span>
@@ -35,7 +35,7 @@
     }
     else
     {
-        <button type="button" class="tree-row file" aria-pressed="@Selected"
+        <button type="button" class="tree-row file" data-tree-path="@Entry.RelativePath" aria-pressed="@Selected"
                 @onclick="() => OnSelect.InvokeAsync(Entry)">
             <span class="tree-icon file-icon" aria-hidden="true"></span>
             <span><time class="tree-date" datetime="@Timestamp">@Modified</time> @Entry.Name</span>

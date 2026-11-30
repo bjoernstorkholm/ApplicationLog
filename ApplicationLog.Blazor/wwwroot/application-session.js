@@ -50,6 +50,41 @@ function zoomGesture(event, pane, dotnet) {
     dotnet.invokeMethodAsync("ChangeZoom", pane, step).catch(() => {});
 }
 
+function navigateTree(event, tree, dotnet) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !dotnet ||
+        !["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
+        return;
+    }
+
+    const row = event.target instanceof Element ? event.target.closest(".tree-row") : null;
+    if (!row || !tree.contains(row)) {
+        return;
+    }
+
+    event.preventDefault();
+    const expanded = row.getAttribute("aria-expanded");
+    if ((event.key === "ArrowRight" && expanded === "false") ||
+        (event.key === "ArrowLeft" && expanded === "true")) {
+        row.click();
+        return;
+    }
+
+    let target;
+    if (event.key === "ArrowRight") {
+        target = row.parentElement.querySelector(":scope > ul > li > .tree-row");
+    } else if (event.key === "ArrowLeft") {
+        target = row.parentElement.parentElement.closest("li")?.querySelector(":scope > .tree-row");
+    } else {
+        const rows = [...tree.querySelectorAll(".tree-row")];
+        target = rows[rows.indexOf(row) + (event.key === "ArrowUp" ? -1 : 1)];
+    }
+
+    if (target) {
+        target.focus({ preventScroll: true });
+        dotnet.invokeMethodAsync("SelectTreeRow", target.dataset.treePath).catch(() => {});
+    }
+}
+
 export function attach(root, tree, preview, dotnet) {
     const old = sessions.get(root);
     if (old?.tree === tree) {
@@ -145,6 +180,7 @@ export function attach(root, tree, preview, dotnet) {
     document.addEventListener("click", guardPathClick, { capture: true, signal });
     const treePane = tree.closest(".sidebar") ?? tree;
     zoomEvents(treePane, "tree");
+    tree.addEventListener("keydown", event => navigateTree(event, tree, dotnet), { signal });
     const workspace = tree.closest(".workspace");
     const divider = workspace?.querySelector(".pane-divider");
     zoomEvents(preview.closest(".preview") ?? preview, "preview");
