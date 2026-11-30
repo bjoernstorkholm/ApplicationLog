@@ -366,12 +366,6 @@
         try
         {
             _searchPaths = Files.SearchTree(SearchText.Trim());
-            foreach (string path in _searchPaths)
-            {
-                string? parent = Path.GetDirectoryName(path);
-                if (!string.IsNullOrEmpty(parent))
-                    _searchExpandedFolders.Add(parent);
-            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

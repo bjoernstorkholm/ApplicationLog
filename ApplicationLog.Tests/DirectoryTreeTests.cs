@@ -31,19 +31,23 @@ public sealed class DirectoryTreeTests
     }
 
     [Fact]
-    public void BothAppsSearchNamesIgnoringCaseAndKeepBranchesToNestedMatches()
+    public void BothAppsKeepMatchingFolderContentsAndBranchesToMatchingFiles()
     {
         using TestDirectory fixtures = new();
         fixtures.CreateText("Applications/2024/Interview Notes.txt", "");
         fixtures.CreateText("Applications/2024/Summary.txt", "");
         fixtures.CreateText("Applications/Interviews/Other.txt", "");
+        fixtures.CreateText("Applications/Interviews/Follow-up/Unrelated-name.pdf", "");
         fixtures.CreateText("Archive/Old.txt", "");
         string[] expected =
         [
             "Applications",
             Path.Combine("Applications", "2024"),
             Path.Combine("Applications", "2024", "Interview Notes.txt"),
-            Path.Combine("Applications", "Interviews")
+            Path.Combine("Applications", "Interviews"),
+            Path.Combine("Applications", "Interviews", "Other.txt"),
+            Path.Combine("Applications", "Interviews", "Follow-up"),
+            Path.Combine("Applications", "Interviews", "Follow-up", "Unrelated-name.pdf")
         ];
 
         Library desktop = new(fixtures.Path);

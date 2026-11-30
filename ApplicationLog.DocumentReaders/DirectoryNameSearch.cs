@@ -9,19 +9,23 @@ public static class DirectoryNameSearch
         if (name.Length == 0)
             return matches;
 
-        EnumerationOptions options = new()
+        EnumerationOptions options = new() { AttributesToSkip = FileAttributes.ReparsePoint };
+        Stack<(DirectoryInfo Folder, bool IncludeContents)> pending = new();
+        pending.Push((new DirectoryInfo(root), false));
+        while (pending.TryPop(out var current))
         {
-            RecurseSubdirectories = true,
-            AttributesToSkip = FileAttributes.ReparsePoint
-        };
-        foreach (FileSystemInfo entry in new DirectoryInfo(root).EnumerateFileSystemInfos("*", options))
-        {
-            if (!entry.Name.Contains(name, StringComparison.OrdinalIgnoreCase))
-                continue;
+            foreach (FileSystemInfo entry in current.Folder.EnumerateFileSystemInfos("*", options))
+            {
+                bool matchesName = current.IncludeContents || entry.Name.Contains(name, StringComparison.OrdinalIgnoreCase);
+                if (entry is DirectoryInfo folder)
+                    pending.Push((folder, matchesName));
+                if (!matchesName)
+                    continue;
 
-            string? relative = Path.GetRelativePath(root, entry.FullName);
-            while (!string.IsNullOrEmpty(relative) && matches.Add(relative))
-                relative = Path.GetDirectoryName(relative);
+                string? relative = Path.GetRelativePath(root, entry.FullName);
+                while (!string.IsNullOrEmpty(relative) && matches.Add(relative))
+                    relative = Path.GetDirectoryName(relative);
+            }
         }
 
         return matches;

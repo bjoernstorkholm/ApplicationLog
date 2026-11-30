@@ -331,12 +331,7 @@ public partial class MainWindow : Window
             selection = session.TreePath;
         }
         _searchPaths = matches;
-        HashSet<string> expanded = matches is null
-            ? _expandedBeforeSearch ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            : matches.Select(path => Path.GetDirectoryName(path))
-                .Where(parent => parent is not null)
-                .Select(parent => string.IsNullOrEmpty(parent) ? "." : parent!)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        HashSet<string>? expanded = matches is null ? _expandedBeforeSearch : null;
 
         _updatingTree = true;
         try
@@ -344,15 +339,17 @@ public partial class MainWindow : Window
             FileTree.Items.Clear();
             _root = CreateItem(root);
             FileTree.Items.Add(_root);
-            if (matches is not null || expanded.Contains("."))
+            if (matches is not null || expanded?.Contains(".") == true)
             {
                 _root.IsExpanded = true;
                 LoadChildren(_root, root);
-                RestoreExpandedFolders(_root, expanded);
+                if (expanded is not null)
+                    RestoreExpandedFolders(_root, expanded);
             }
 
             selection ??= _selectionBeforeSearch;
-            if (selection is not null && (matches is null || selection == "." || matches.Contains(selection)))
+            if (selection is not null && (matches is null || selection == "." ||
+                (string.IsNullOrEmpty(Path.GetDirectoryName(selection)) && matches.Contains(selection))))
             {
                 RestoreTreePath(selection);
                 if (session is null)
