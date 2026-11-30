@@ -38,7 +38,7 @@
             </Grid.ColumnDefinitions>
             <Border Background="#FAFCFB" Padding="16">
                 <DockPanel x:Name="TreePane" PreviewMouseWheel="TreeZoomWheel" SizeChanged="TreeToolbarSizeChanged">
-                    <StackPanel DockPanel.Dock="Top">
+                    <StackPanel DockPanel.Dock="Top" Grid.IsSharedSizeScope="True">
                         <WrapPanel>
                             <TextBlock x:Name="TreeTitle" Text="Folders and files" FontSize="17"
                                        FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0" />
@@ -49,6 +49,21 @@
                                          AutomationProperties.Name="Applications folder path" />
                             </DockPanel>
                         </WrapPanel>
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="TreeLabels" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Label x:Name="SearchLabel" Content="_Search" Target="{Binding ElementName=TreeSearch}"
+                                   Padding="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBox x:Name="TreeSearch" Grid.Column="1" TextChanged="SearchChanged" MinHeight="23"
+                                     AutomationProperties.Name="Search file and folder names" />
+                            <Button x:Name="ClearSearchButton" Grid.Column="2" Content="×" FontSize="16"
+                                    MinWidth="25" Padding="0" Margin="3,0,0,0" IsEnabled="False"
+                                    ToolTip="Clear search" AutomationProperties.Name="Clear search" Click="ClearSearch" />
+                        </Grid>
+                        <TextBlock x:Name="SearchMessage" TextWrapping="Wrap" Visibility="Collapsed" />
                         <Grid Margin="0,10,0,10">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
@@ -58,17 +73,40 @@
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <DockPanel x:Name="TreeSortControls">
-                                <Label x:Name="SortLabel" DockPanel.Dock="Left" Content="_Sort by" Target="{Binding ElementName=SortByName}"
-                                       Padding="0,0,6,0" VerticalAlignment="Center" />
-                                <WrapPanel KeyboardNavigation.DirectionalNavigation="Cycle"
-                                            AutomationProperties.Name="Folder tree sort order">
-                                    <RadioButton x:Name="SortByName" GroupName="TreeSortOrder" Content="Name"
-                                                 IsChecked="True" Margin="0,0,10,0" Checked="SortOrderChanged" Click="SortOptionClicked" />
-                                    <RadioButton x:Name="SortByDate" GroupName="TreeSortOrder" Content="Date modified"
-                                                 Checked="SortOrderChanged" Click="SortOptionClicked" />
-                                </WrapPanel>
-                            </DockPanel>
+                            <StackPanel x:Name="TreeSortControls">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="TreeLabels" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Label x:Name="SortLabel" Content="_Sort by" Target="{Binding ElementName=SortByName}"
+                                           Padding="0,0,6,0" VerticalAlignment="Center" />
+                                    <WrapPanel Grid.Column="1" KeyboardNavigation.DirectionalNavigation="Cycle"
+                                                AutomationProperties.Name="Folder tree sort order">
+                                        <RadioButton x:Name="SortByName" GroupName="TreeSortOrder" Content="Name"
+                                                     IsChecked="True" Margin="0,0,10,0" Checked="SortOrderChanged" Click="SortOptionClicked" />
+                                        <RadioButton x:Name="SortByDate" GroupName="TreeSortOrder" Content="Date modified"
+                                                     Checked="SortOrderChanged" Click="SortOptionClicked" />
+                                    </WrapPanel>
+                                </Grid>
+                                <Grid Margin="0,4,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="TreeLabels" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Label x:Name="DirectionLabel" Content="_Order"
+                                           Target="{Binding ElementName=SortAscending}" Padding="0,0,6,0"
+                                           VerticalAlignment="Center" />
+                                    <WrapPanel Grid.Column="1" KeyboardNavigation.DirectionalNavigation="Cycle"
+                                               AutomationProperties.Name="Sort direction">
+                                        <RadioButton x:Name="SortAscending" GroupName="TreeSortDirection"
+                                                     Content="Ascending" Margin="0,0,10,0"
+                                                     Checked="SortDirectionChanged" Click="SortDirectionClicked" />
+                                        <RadioButton x:Name="SortDescending" GroupName="TreeSortDirection"
+                                                     Content="Descending" Checked="SortDirectionChanged" Click="SortDirectionClicked" />
+                                    </WrapPanel>
+                                </Grid>
+                            </StackPanel>
                             <StackPanel x:Name="TreeZoomControls" Grid.Column="1" Orientation="Horizontal"
                                         HorizontalAlignment="Right" VerticalAlignment="Center" Margin="8,0,0,0">
                                 <Button x:Name="TreeZoomOutButton" Content="−" MinWidth="26" Click="TreeZoomOut"

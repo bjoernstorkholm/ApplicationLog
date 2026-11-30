@@ -25,6 +25,13 @@
                 </div>
             </div>
             <div class="tree-toolbar">
+                <label class="tree-search-label" for="tree-search">Search</label>
+                <div class="tree-search">
+                    <input id="tree-search" type="search" value="@SearchText" @oninput="SearchChanged"
+                           @ref="_searchInput" placeholder="File or folder name" />
+                    <button id="tree-search-clear" type="button" aria-label="Clear search" title="Clear search"
+                            disabled="@string.IsNullOrEmpty(SearchText)" @onclick="ClearSearch">×</button>
+                </div>
                 <span id="tree-sort-label">Sort by</span>
                 <div class="tree-toolbar-controls">
                     <div class="sort-options" role="radiogroup" aria-labelledby="tree-sort-label">
@@ -32,6 +39,15 @@
                                       @onclick="() => ChangeSort(false)" /> Name</label>
                         <label><input type="radio" name="tree-sort" value="date" checked="@_state.SortByDate"
                                       @onclick="() => ChangeSort(true)" /> Date modified</label>
+                    </div>
+                </div>
+                <span id="tree-sort-direction-label">Order</span>
+                <div class="tree-toolbar-controls">
+                    <div class="sort-options" role="radiogroup" aria-labelledby="tree-sort-direction-label">
+                        <label><input type="radio" name="tree-sort-direction" value="ascending" checked="@(!SortDescending)"
+                                      @onclick="() => ChangeDirection(false)" /> Ascending</label>
+                        <label><input type="radio" name="tree-sort-direction" value="descending" checked="@SortDescending"
+                                      @onclick="() => ChangeDirection(true)" /> Descending</label>
                     </div>
                     <div class="zoom-controls" role="group" aria-label="Folder tree zoom">
                         <button type="button" aria-label="Zoom out in the folder tree"
@@ -49,21 +65,28 @@
             }
         </div>
         <div class="tree-pane-scroll" @ref="_tree">
+            @{ FileEntry[] visibleEntries = _searchPaths is null
+                   ? _entries : _entries.Where(entry => _searchPaths.Contains(entry.RelativePath)).ToArray(); }
             @if (_rootError is not null)
             {
                 <p class="message" role="status">@_rootError</p>
             }
-            else if (_entries.Length == 0)
+            else if (_searchError is not null)
             {
-                <p class="message">This folder is empty.</p>
+                <p class="message error" role="status">@_searchError</p>
+            }
+            else if (visibleEntries.Length == 0)
+            {
+                <p class="message" role="status">@(_searchPaths is null ? "This folder is empty." : "No matching files or folders.")</p>
             }
             else
             {
                 <ul class="tree" style="@ZoomStyle(_state.TreeZoom)" @key="_treeVersion">
-                    @foreach (FileEntry entry in _entries)
+                    @foreach (FileEntry entry in visibleEntries)
                     {
                         <TreeNode @key="entry.RelativePath" Entry="entry" SelectedPath="@_state.SelectedTreePath"
-                                  ExpandedFolders="_expandedFolders" SortByDate="_state.SortByDate"
+                                  ExpandedFolders="VisibleExpandedFolders" SortByDate="_state.SortByDate"
+                                  SortDescending="_state.SortDescending" SearchPaths="_searchPaths"
                                   OnSelect="Select" OnToggle="ToggleFolder" />
                     }
                 </ul>
@@ -159,6 +182,11 @@
 
     private BrowserSession _state = new();
     private readonly HashSet<string> _expandedFolders = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _searchExpandedFolders = new(StringComparer.OrdinalIgnoreCase);
+    private ElementReference _searchInput;
+    private HashSet<string>? _searchPaths;
+    private string? _searchError;
+    private CancellationTokenSource? _searchDelay;
     private FileEntry[] _entries = [];
     private FileEntry? _selected;
     private int? _folderCount;
@@ -173,6 +201,11 @@
     private bool _attached;
     private bool _savePending;
     private bool _revealTreeSelection;
+
+    private string SearchText => _state.SearchText ?? "";
+    private bool SortDescending => _state.SortDescending ?? _state.SortByDate;
+    private IReadOnlySet<string> VisibleExpandedFolders =>
+        _searchPaths is null ? _expandedFolders : _searchExpandedFolders;
 
     protected override void OnInitialized() => ReadRoot();
 
@@ -230,6 +263,7 @@
         _state.PreviewZoom = Math.Clamp(saved.PreviewZoom, MinZoom, MaxZoom);
         _expandedFolders.UnionWith(saved.ExpandedFolders ?? []);
         ReadRoot();
+        ApplySearch();
         _state.SelectedTreePath = TryDescribe(saved.SelectedTreePath)?.RelativePath;
         _selected = TryDescribe(saved.PreviewPath) is { IsFolder: false } document ? document : null;
         _state.PreviewPath = _selected?.RelativePath;
@@ -241,7 +275,9 @@
         _folderOpenError = null;
         _openError = null;
         _treeVersion++;
+        _searchDelay?.Cancel();
         ReadRoot();
+        ApplySearch();
         _state.SelectedTreePath = TryDescribe(_state.SelectedTreePath)?.RelativePath;
         _selected = TryDescribe(_state.PreviewPath) is { IsFolder: false } document ? document : null;
         _state.PreviewPath = _selected?.RelativePath;
@@ -255,7 +291,7 @@
         _folderCount = null;
         try
         {
-            _entries = Files.List("", _state.SortByDate);
+            _entries = Files.List("", _state.SortByDate, _state.SortDescending);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -289,9 +325,73 @@
         }
     }
 
+    private async Task SearchChanged(ChangeEventArgs args)
+    {
+        _state.SearchText = args.Value as string ?? "";
+        _savePending = true;
+        _searchDelay?.Cancel();
+        using CancellationTokenSource delay = new();
+        _searchDelay = delay;
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(SearchText))
+                await Task.Delay(250, delay.Token);
+
+            ApplySearch();
+        }
+        catch (OperationCanceledException) when (delay.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            if (ReferenceEquals(_searchDelay, delay))
+                _searchDelay = null;
+        }
+    }
+
+    private async Task ClearSearch()
+    {
+        await SearchChanged(new ChangeEventArgs { Value = "" });
+        await _searchInput.FocusAsync();
+    }
+
+    private void ApplySearch()
+    {
+        _searchExpandedFolders.Clear();
+        _searchPaths = null;
+        _searchError = null;
+        if (_rootError is not null || string.IsNullOrWhiteSpace(SearchText))
+            return;
+
+        try
+        {
+            _searchPaths = Files.SearchTree(SearchText.Trim());
+            foreach (string path in _searchPaths)
+            {
+                string? parent = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(parent))
+                    _searchExpandedFolders.Add(parent);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _searchError = "The Applications folder could not be searched.";
+        }
+    }
+
     private void ToggleFolder(FileEntry folder)
     {
         _state.SelectedTreePath = folder.RelativePath;
+        if (_searchPaths is not null)
+        {
+            if (!_searchExpandedFolders.Remove(folder.RelativePath))
+                _searchExpandedFolders.Add(folder.RelativePath);
+
+            _revealTreeSelection = true;
+            _savePending = true;
+            return;
+        }
+
         if (!_expandedFolders.Remove(folder.RelativePath))
         {
             // Only one top-level branch is open at a time, as in the desktop tree.
@@ -323,6 +423,17 @@
             return;
 
         _state.SortByDate = sortByDate;
+        ReadRoot();
+        _savePending = true;
+    }
+
+    private void ChangeDirection(bool descending)
+    {
+        _revealTreeSelection = true;
+        if (_state.SortDescending == descending)
+            return;
+
+        _state.SortDescending = descending;
         ReadRoot();
         _savePending = true;
     }
@@ -391,6 +502,7 @@
 
     public async ValueTask DisposeAsync()
     {
+        _searchDelay?.Cancel();
         try
         {
             if (_sessionModule is not null)

@@ -11,6 +11,9 @@ internal sealed class WindowSession
     public string? TreePath { get; set; }
     public string? PreviewPath { get; set; }
     public int SortIndex { get; set; }
+    public bool? SortDescending { get; set; }
+    public string? SearchText { get; set; }
+    public string? TreePathBeforeSearch { get; set; }
     public string[]? ExpandedFolders { get; set; }
     public double? TreeHorizontalOffset { get; set; }
     public double? TreeVerticalOffset { get; set; }

@@ -15,7 +15,7 @@ public sealed class ApplicationFiles(string root)
 
     public string Root { get; } = Path.GetFullPath(root);
 
-    public FileEntry[] List(string relativePath, bool sortByDate = false)
+    public FileEntry[] List(string relativePath, bool sortByDate = false, bool? descending = null)
     {
         var directory = new DirectoryInfo(Resolve(relativePath));
         IOrderedEnumerable<FileEntry> entries = directory.EnumerateFileSystemInfos()
@@ -27,11 +27,22 @@ public sealed class ApplicationFiles(string root)
                 string.Equals(entry.Name, "log.txt", StringComparison.OrdinalIgnoreCase))
             .ThenByDescending(entry => entry.IsFolder);
 
+        StringComparer names = StringComparer.OrdinalIgnoreCase;
         if (sortByDate)
-            entries = entries.ThenByDescending(entry => entry.Modified.ToUniversalTime());
+        {
+            entries = descending == false
+                ? entries.ThenBy(entry => entry.Modified.ToUniversalTime())
+                : entries.ThenByDescending(entry => entry.Modified.ToUniversalTime());
 
-        return entries.ThenBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase).ToArray();
+            return entries.ThenBy(entry => entry.Name, names).ToArray();
+        }
+
+        return (descending == true
+            ? entries.ThenByDescending(entry => entry.Name, names)
+            : entries.ThenBy(entry => entry.Name, names)).ToArray();
     }
+
+    public HashSet<string> SearchTree(string query) => DirectoryNameSearch.Find(Resolve(""), query);
 
     public int CountFolders() =>
         Directory.EnumerateDirectories(Resolve(""), "*", new EnumerationOptions

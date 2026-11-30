@@ -17,7 +17,7 @@
             }
             else if (_children.Length == 0)
             {
-                <p class="tree-note">Empty folder</p>
+                <p class="tree-note">@((SearchPaths is null) ? "Empty folder" : "No matching files or folders.")</p>
             }
             else
             {
@@ -26,6 +26,7 @@
                     {
                         <TreeNode @key="child.RelativePath" Entry="child" SelectedPath="@SelectedPath"
                                   ExpandedFolders="ExpandedFolders" SortByDate="SortByDate"
+                                  SortDescending="SortDescending" SearchPaths="SearchPaths"
                                   OnSelect="OnSelect" OnToggle="OnToggle" />
                     }
                 </ul>
@@ -47,12 +48,16 @@
     [Parameter, EditorRequired] public IReadOnlySet<string> ExpandedFolders { get; set; } = default!;
     [Parameter] public string? SelectedPath { get; set; }
     [Parameter] public bool SortByDate { get; set; }
+    [Parameter] public bool? SortDescending { get; set; }
+    [Parameter] public IReadOnlySet<string>? SearchPaths { get; set; }
     [Parameter] public EventCallback<FileEntry> OnSelect { get; set; }
     [Parameter] public EventCallback<FileEntry> OnToggle { get; set; }
 
     private FileEntry[] _children = [];
     private bool _expanded;
     private bool _loadedSortByDate;
+    private bool? _loadedSortDescending;
+    private IReadOnlySet<string>? _loadedSearchPaths;
     private string? _error;
 
     private string Selected => string.Equals(SelectedPath, Entry.RelativePath, StringComparison.OrdinalIgnoreCase)
@@ -63,16 +68,20 @@
     protected override void OnParametersSet()
     {
         bool expanded = Entry.IsFolder && ExpandedFolders.Contains(Entry.RelativePath);
-        bool loadChildren = expanded && (!_expanded || _loadedSortByDate != SortByDate);
+        bool loadChildren = expanded && (!_expanded || _loadedSortByDate != SortByDate ||
+            _loadedSortDescending != SortDescending || !ReferenceEquals(_loadedSearchPaths, SearchPaths));
         _expanded = expanded;
         if (!loadChildren)
             return;
 
         _loadedSortByDate = SortByDate;
+        _loadedSortDescending = SortDescending;
+        _loadedSearchPaths = SearchPaths;
         _error = null;
         try
         {
-            _children = Files.List(Entry.RelativePath, SortByDate);
+            FileEntry[] children = Files.List(Entry.RelativePath, SortByDate, SortDescending);
+            _children = SearchPaths is null ? children : children.Where(child => SearchPaths.Contains(child.RelativePath)).ToArray();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

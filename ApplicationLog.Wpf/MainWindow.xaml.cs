@@ -25,6 +25,13 @@ public partial class MainWindow : Window
     private readonly object _unloaded = new();
     private readonly object _folderMessage = new();
     private readonly object _emptyPreview;
+    private readonly DispatcherTimer _searchTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private HashSet<string>? _searchPaths;
+    private HashSet<string>? _expandedBeforeSearch;
+    private string? _selectionBeforeSearch;
+    private int _searchVersion;
+    private bool? _sortDescending;
+    private bool _syncingSortDirection;
     private TreeViewItem? _root;
     private Entry? _selected;
     private bool _updatingTree;
@@ -42,17 +49,33 @@ public partial class MainWindow : Window
         _sessionPath = sessionPath;
         InitializeComponent();
         _emptyPreview = PreviewPane.Content;
+        _searchTimer.Tick += SearchTimerTick;
         RootPath.Text = library.Root;
         WindowSession session = WindowSession.Load(_sessionPath);
         RestoreWindowLayout(session);
         if (session.SortIndex == 1)
             SortByDate.IsChecked = true;
+        _sortDescending = session.SortDescending;
+        UpdateSortDirectionControls();
         SetTreeZoom(session.TreeZoom ?? DefaultZoom);
         _previewZoom = Math.Clamp(session.PreviewZoom ?? DefaultZoom, MinimumZoom, MaximumZoom);
         RefreshTree();
         RestoreSession(session);
-        Loaded += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle,
-            () => RestoreScrollPositions(session));
+        TreeSearch.Text = session.SearchText ?? "";
+        _searchTimer.Stop();
+        Loaded += async (_, _) =>
+        {
+            int version = _searchVersion;
+            string query = TreeSearch.Text.Trim();
+            if (query.Length > 0)
+                await SearchAsync(query, version, session);
+
+            await Dispatcher.InvokeAsync(() =>
+            {
+                if (version == _searchVersion)
+                    RestoreScrollPositions(session);
+            }, DispatcherPriority.ContextIdle);
+        };
     }
 
     private string? SelectedTreePath => FileTree.SelectedItem is TreeViewItem { Tag: Entry entry }
@@ -92,8 +115,15 @@ public partial class MainWindow : Window
                 RestoreExpandedFolders(_root, expandedFolders.ToHashSet(StringComparer.Ordinal));
             }
 
-            if (session.TreePath is string treePath)
-                RestoreTreePath(treePath);
+            if (string.IsNullOrWhiteSpace(session.SearchText))
+            {
+                if (session.TreePath is string treePath)
+                    RestoreTreePath(treePath);
+            }
+            else
+            {
+                RestoreVisibleSelection(_root, session.TreePathBeforeSearch);
+            }
         }
         finally
         {
@@ -222,8 +252,123 @@ public partial class MainWindow : Window
 
     private void RefreshFolders(object sender, RoutedEventArgs e)
     {
-        if (SaveDraft())
-            RefreshTree();
+        if (!SaveDraft())
+            return;
+
+        RefreshTree();
+        if (TreeSearch.Text.Trim().Length > 0)
+            ScheduleSearch();
+    }
+
+    private void SearchChanged(object sender, TextChangedEventArgs e)
+    {
+        if (ClearSearchButton is not null)
+            ClearSearchButton.IsEnabled = TreeSearch.Text.Length > 0;
+
+        ScheduleSearch();
+    }
+
+    private void ClearSearch(object sender, RoutedEventArgs e)
+    {
+        TreeSearch.Clear();
+        TreeSearch.Focus();
+    }
+
+    private void ScheduleSearch()
+    {
+        _searchVersion++;
+        _searchTimer.Stop();
+        if (TreeSearch.Text.Trim().Length > 0)
+            _searchTimer.Start();
+        else
+            ApplySearchResult(null);
+    }
+
+    private async void SearchTimerTick(object? sender, EventArgs e)
+    {
+        _searchTimer.Stop();
+        await SearchAsync(TreeSearch.Text.Trim(), _searchVersion);
+    }
+
+    private async Task SearchAsync(string query, int version, WindowSession? session = null)
+    {
+        try
+        {
+            HashSet<string> matches = await Task.Run(() => _library.SearchTree(query));
+            if (version == _searchVersion)
+                ApplySearchResult(matches, session);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            if (version == _searchVersion)
+            {
+                SearchMessage.Text = "The folder search could not be completed.";
+                SearchMessage.Visibility = Visibility.Visible;
+            }
+        }
+    }
+
+    private void ApplySearchResult(HashSet<string>? matches, WindowSession? session = null)
+    {
+        if (_root?.Tag is not Entry root)
+            return;
+
+        SearchMessage.Visibility = Visibility.Collapsed;
+        if (matches is null && _searchPaths is null)
+            return;
+
+        string? selection = SelectedTreePath;
+        if (_searchPaths is null)
+        {
+            _expandedBeforeSearch = ExpandedFolders(_root).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            _selectionBeforeSearch = selection;
+        }
+
+        _selectionBeforeSearch = selection ?? _selectionBeforeSearch;
+        if (session is not null)
+        {
+            _selectionBeforeSearch = session.TreePathBeforeSearch;
+            selection = session.TreePath;
+        }
+        _searchPaths = matches;
+        HashSet<string> expanded = matches is null
+            ? _expandedBeforeSearch ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            : matches.Select(path => Path.GetDirectoryName(path))
+                .Where(parent => parent is not null)
+                .Select(parent => string.IsNullOrEmpty(parent) ? "." : parent!)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        _updatingTree = true;
+        try
+        {
+            FileTree.Items.Clear();
+            _root = CreateItem(root);
+            FileTree.Items.Add(_root);
+            if (matches is not null || expanded.Contains("."))
+            {
+                _root.IsExpanded = true;
+                LoadChildren(_root, root);
+                RestoreExpandedFolders(_root, expanded);
+            }
+
+            selection ??= _selectionBeforeSearch;
+            if (selection is not null && (matches is null || selection == "." || matches.Contains(selection)))
+            {
+                RestoreTreePath(selection);
+                if (session is null)
+                    RevealSelectedTreeRow();
+            }
+        }
+        finally
+        {
+            _updatingTree = false;
+        }
+
+        if (matches is null)
+        {
+            _expandedBeforeSearch = null;
+            _selectionBeforeSearch = null;
+        }
     }
 
     private void RefreshTree()
@@ -332,7 +477,7 @@ public partial class MainWindow : Window
         _updatingTree = true;
         try
         {
-            if (ReferenceEquals(ItemsControl.ItemsControlFromItemContainer(item), _root))
+            if (_searchPaths is null && ReferenceEquals(ItemsControl.ItemsControlFromItemContainer(item), _root))
             {
                 foreach (TreeViewItem sibling in _root!.Items.OfType<TreeViewItem>())
                 {
@@ -355,10 +500,13 @@ public partial class MainWindow : Window
     {
         try
         {
-            Entry[] children = _library.List(entry.Path, CurrentSort);
+            Entry[] children = _library.List(entry.Path, CurrentSort, _sortDescending);
+            if (_searchPaths is not null)
+                children = children.Where(child => _searchPaths.Contains(child.Path)).ToArray();
+
             parent.Items.Clear();
             if (children.Length == 0)
-                ShowFolderMessage(parent, "Empty folder");
+                ShowFolderMessage(parent, _searchPaths is null ? "Empty folder" : "No matches");
             else
                 foreach (Entry child in children)
                     parent.Items.Add(CreateItem(child));
@@ -387,6 +535,41 @@ public partial class MainWindow : Window
         if (_root is null)
             return;
 
+        UpdateSortDirectionControls();
+        SortTree();
+    }
+
+    private void SortDirectionChanged(object sender, RoutedEventArgs e)
+    {
+        if (_syncingSortDirection || _root is null)
+            return;
+
+        _sortDescending = ReferenceEquals(sender, SortDescending);
+        SortTree();
+    }
+
+    private void UpdateSortDirectionControls()
+    {
+        _syncingSortDirection = true;
+        try
+        {
+            bool descending = _sortDescending ?? CurrentSort == TreeSortOrder.DateModified;
+            if (descending)
+                SortDescending.IsChecked = true;
+            else
+                SortAscending.IsChecked = true;
+        }
+        finally
+        {
+            _syncingSortDirection = false;
+        }
+    }
+
+    private void SortTree()
+    {
+        if (_root is null)
+            return;
+
         string? treePath = SelectedTreePath;
         _updatingTree = true;
         try
@@ -405,6 +588,12 @@ public partial class MainWindow : Window
 
     private void SortOptionClicked(object sender, RoutedEventArgs e) => RevealSelectedTreeRow();
 
+    private void SortDirectionClicked(object sender, RoutedEventArgs e)
+    {
+        _sortDescending = ReferenceEquals(sender, SortDescending);
+        RevealSelectedTreeRow();
+    }
+
     private void SortChildren(TreeViewItem parent)
     {
         TreeViewItem[] children = parent.Items.OfType<TreeViewItem>()
@@ -413,7 +602,7 @@ public partial class MainWindow : Window
             return;
 
         Dictionary<string, TreeViewItem> byPath = children.ToDictionary(item => ((Entry)item.Tag).Path);
-        Entry[] sorted = Library.SortEntries(children.Select(item => (Entry)item.Tag), CurrentSort);
+        Entry[] sorted = Library.SortEntries(children.Select(item => (Entry)item.Tag), CurrentSort, _sortDescending);
         parent.Items.Clear();
         foreach (Entry entry in sorted)
         {
@@ -570,11 +759,18 @@ public partial class MainWindow : Window
             return;
 
         Size unconstrained = new Size(double.PositiveInfinity, double.PositiveInfinity);
+        SearchLabel.Measure(unconstrained);
         SortLabel.Measure(unconstrained);
         SortByName.Measure(unconstrained);
         SortByDate.Measure(unconstrained);
         TreeZoomControls.Measure(unconstrained);
-        double sortWidth = SortLabel.DesiredSize.Width + SortByName.DesiredSize.Width + SortByDate.DesiredSize.Width;
+        DirectionLabel.Measure(unconstrained);
+        SortAscending.Measure(unconstrained);
+        SortDescending.Measure(unconstrained);
+        double labelWidth = Math.Max(SearchLabel.DesiredSize.Width,
+            Math.Max(SortLabel.DesiredSize.Width, DirectionLabel.DesiredSize.Width));
+        double sortWidth = labelWidth + Math.Max(SortByName.DesiredSize.Width + SortByDate.DesiredSize.Width,
+            SortAscending.DesiredSize.Width + SortDescending.DesiredSize.Width);
         double zoomWidth = TreeZoomControls.DesiredSize.Width - TreeZoomControls.Margin.Left;
         bool wraps = e.NewSize.Width < sortWidth + 8 + zoomWidth;
         TreeSortControls.MaxWidth = e.NewSize.Width;
@@ -582,8 +778,7 @@ public partial class MainWindow : Window
         Grid.SetColumn(TreeZoomControls, wraps ? 0 : 1);
         Grid.SetColumnSpan(TreeZoomControls, wraps ? 2 : 1);
         TreeZoomControls.HorizontalAlignment = wraps ? HorizontalAlignment.Left : HorizontalAlignment.Right;
-        double sortOptionsLeft = SortLabel.DesiredSize.Width;
-        TreeZoomControls.Margin = wraps ? new Thickness(sortOptionsLeft, 6, 0, 0) : new Thickness(8, 0, 0, 0);
+        TreeZoomControls.Margin = wraps ? new Thickness(labelWidth, 6, 0, 0) : new Thickness(8, 0, 0, 0);
     }
 
     private void RevealSelectedTreeRow()
@@ -718,10 +913,13 @@ public partial class MainWindow : Window
         {
             TreeZoom = _treeZoom,
             PreviewZoom = _previewZoom,
-            TreePath = SelectedTreePath,
+            TreePath = SelectedTreePath ?? _selectionBeforeSearch,
             PreviewPath = _selected?.Path,
             SortIndex = CurrentSort == TreeSortOrder.DateModified ? 1 : 0,
-            ExpandedFolders = _root is null ? null : ExpandedFolders(_root).ToArray(),
+            SortDescending = _sortDescending,
+            SearchText = TreeSearch.Text,
+            TreePathBeforeSearch = _selectionBeforeSearch,
+            ExpandedFolders = _expandedBeforeSearch?.ToArray() ?? (_root is null ? null : ExpandedFolders(_root).ToArray()),
             TreeHorizontalOffset = tree?.HorizontalOffset,
             TreeVerticalOffset = tree?.VerticalOffset,
             PreviewHorizontalOffset = preview?.HorizontalOffset,
@@ -739,6 +937,8 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        _searchVersion++;
+        _searchTimer.Stop();
         ReleasePreview();
         base.OnClosed(e);
     }

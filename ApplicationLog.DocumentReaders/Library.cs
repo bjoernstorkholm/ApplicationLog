@@ -27,7 +27,7 @@ public sealed class Library(string root)
         return new Entry(path, Path.GetFileName(Path.TrimEndingDirectorySeparator(fullPath)), isFolder, modified);
     }
 
-    public Entry[] List(string path, TreeSortOrder sortOrder = TreeSortOrder.Name) =>
+    public Entry[] List(string path, TreeSortOrder sortOrder = TreeSortOrder.Name, bool? descending = null) =>
         SortEntries(new DirectoryInfo(Resolve(path))
             .EnumerateFileSystemInfos("*", new EnumerationOptions
             {
@@ -35,18 +35,29 @@ public sealed class Library(string root)
             })
             .Select(item => new Entry(Path.GetRelativePath(Root, item.FullName), item.Name,
                 item is DirectoryInfo, item is DirectoryInfo folder
-                    ? FolderModification.GetLastWriteTime(folder) : item.LastWriteTime)), sortOrder);
+                    ? FolderModification.GetLastWriteTime(folder) : item.LastWriteTime)), sortOrder, descending);
 
-    internal static Entry[] SortEntries(IEnumerable<Entry> entries, TreeSortOrder sortOrder)
+    internal static Entry[] SortEntries(IEnumerable<Entry> entries, TreeSortOrder sortOrder, bool? descending = null)
     {
         IOrderedEnumerable<Entry> sorted = entries
             .OrderByDescending(entry => !entry.Folder && string.Equals(entry.Name, "log.txt", StringComparison.OrdinalIgnoreCase))
             .ThenByDescending(entry => entry.Folder);
+        StringComparer names = StringComparer.CurrentCultureIgnoreCase;
         if (sortOrder == TreeSortOrder.DateModified)
-            sorted = sorted.ThenByDescending(entry => entry.Modified.ToUniversalTime());
+        {
+            sorted = descending == false
+                ? sorted.ThenBy(entry => entry.Modified.ToUniversalTime())
+                : sorted.ThenByDescending(entry => entry.Modified.ToUniversalTime());
 
-        return sorted.ThenBy(entry => entry.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
+            return sorted.ThenBy(entry => entry.Name, names).ToArray();
+        }
+
+        return (descending == true
+            ? sorted.ThenByDescending(entry => entry.Name, names)
+            : sorted.ThenBy(entry => entry.Name, names)).ToArray();
     }
+
+    public HashSet<string> SearchTree(string query) => DirectoryNameSearch.Find(Resolve("."), query);
 
     public int CountFolders() =>
         Directory.EnumerateDirectories(Resolve("."), "*", new EnumerationOptions
