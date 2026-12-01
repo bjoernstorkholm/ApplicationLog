@@ -1,0 +1,15 @@
+@inject ApplicationFiles Files
+
+<div class="log-preview">
+    @if (_original is not null)
+    {
+        <textarea aria-label="Log contents" maxlength="@Applications.TextDocument.MaxCharacters"
+                  style="@PreviewStyle" @bind="_draft" @bind:event="oninput" @bind:after="QueueSaveAsync"></textarea>
+    }
+    else
+    {
+        <iframe class="document-frame" style="@PreviewStyle" data-session-scroll-frame
+                src="@PreviewUrl" title="log.txt"></iframe>
+    }
+    <div class="log-status" role="status">@_status</div>
+</div>

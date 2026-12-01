@@ -146,6 +146,11 @@
                         <img src="@url" alt="@document.Name" />
                     </div>
                 }
+                else if (string.Equals(document.Name, "log.txt", StringComparison.OrdinalIgnoreCase))
+                {
+                    <LogPreview @key="document.RelativePath" RelativePath="@document.RelativePath"
+                                PreviewUrl="@url" PreviewStyle="@ZoomStyle(_state.PreviewZoom)" />
+                }
                 else if (type is not null)
                 {
                     <iframe class="document-frame" style="@ZoomStyle(_state.PreviewZoom)" @key="url"

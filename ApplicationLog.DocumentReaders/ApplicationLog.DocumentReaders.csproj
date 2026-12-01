@@ -7,6 +7,7 @@
   <ItemGroup>
     <PackageReference Include="ClosedXML" Version="0.105.0" />
     <InternalsVisibleTo Include="ApplicationLog.Wpf" />
+    <InternalsVisibleTo Include="ApplicationLog" />
     <InternalsVisibleTo Include="ApplicationLog.Tests" />
   </ItemGroup>
 </Project>
