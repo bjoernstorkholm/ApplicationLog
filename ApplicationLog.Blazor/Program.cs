@@ -41,6 +41,8 @@ app.UseStaticFiles(new StaticFileOptions
     OnPrepareResponse = response => response.Context.Response.Headers.XFrameOptions = "SAMEORIGIN"
 });
 app.MapStaticAssets();
+app.MapGet("/favicon.ico", () => Results.File(
+    typeof(App).Assembly.GetManifestResourceStream("ApplicationLog.Favicon")!, "image/x-icon"));
 app.MapGet("/preview", (string path, ApplicationFiles files) =>
 {
     var contentType = ApplicationFiles.PreviewType(path);
