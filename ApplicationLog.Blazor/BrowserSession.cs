@@ -9,5 +9,6 @@ public sealed class BrowserSession
     public string SearchText { get; set; } = "";
     public string? SelectedTreePath { get; set; }
     public string? PreviewPath { get; set; }
+    public string[]? SearchExpandedFolders { get; set; }
     public string[] ExpandedFolders { get; set; } = [];
 }

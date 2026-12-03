@@ -244,6 +244,7 @@
             if (_savePending)
             {
                 _savePending = false;
+                _state.SearchExpandedFolders = _searchExpandedFolders.ToArray();
                 await _sessionModule.InvokeVoidAsync("save", Files.Root, _state);
             }
         }
@@ -265,6 +266,7 @@
         ReadRoot();
         ApplySearch();
         _state.SelectedTreePath = TryDescribe(saved.SelectedTreePath)?.RelativePath;
+        RestoreSearchExpansion(saved.SearchExpandedFolders);
         _selected = TryDescribe(saved.PreviewPath) is { IsFolder: false } document ? document : null;
         _state.PreviewPath = _selected?.RelativePath;
     }

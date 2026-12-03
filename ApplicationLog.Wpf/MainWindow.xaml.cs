@@ -72,8 +72,11 @@ public partial class MainWindow : Window
 
             await Dispatcher.InvokeAsync(() =>
             {
-                if (version == _searchVersion)
-                    RestoreScrollPositions(session);
+                if (version != _searchVersion)
+                    return;
+
+                RestoreScrollPositions(session);
+                FocusStartupFolder(session.TreePath);
             }, DispatcherPriority.ContextIdle);
         };
     }
@@ -117,7 +120,7 @@ public partial class MainWindow : Window
 
             if (string.IsNullOrWhiteSpace(session.SearchText))
             {
-                if (session.TreePath is string treePath)
+                if (session.ExpandedFolders is null && session.TreePath is string treePath)
                     RestoreTreePath(treePath);
             }
             else
@@ -174,15 +177,40 @@ public partial class MainWindow : Window
             RestoreExpandedFolders(child, expanded);
     }
 
-    private static IEnumerable<string> ExpandedFolders(TreeViewItem item)
+    private static IEnumerable<TreeViewItem> ExpandedItems(TreeViewItem item)
     {
-        if (!item.IsExpanded || item.Tag is not Entry { Folder: true } folder)
+        if (!item.IsExpanded || item.Tag is not Entry { Folder: true })
             yield break;
 
-        yield return folder.Path;
+        yield return item;
         foreach (TreeViewItem child in item.Items.OfType<TreeViewItem>())
-        foreach (string path in ExpandedFolders(child))
-            yield return path;
+        foreach (TreeViewItem expanded in ExpandedItems(child))
+            yield return expanded;
+    }
+
+    private static IEnumerable<string> ExpandedFolders(TreeViewItem item) =>
+        ExpandedItems(item).Select(folder => ((Entry)folder.Tag).Path);
+
+    private void FocusStartupFolder(string? savedPath)
+    {
+        if (_root is null)
+            return;
+
+        TreeViewItem folder = ExpandedItems(_root)
+            .Where(item => !ReferenceEquals(item, _root))
+            .OrderByDescending(item =>
+            {
+                string path = ((Entry)item.Tag).Path;
+
+                return string.Equals(savedPath, path, StringComparison.OrdinalIgnoreCase) ||
+                    savedPath?.StartsWith(path + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) == true;
+            })
+            .ThenByDescending(item => ((Entry)item.Tag).Path.Count(character => character == Path.DirectorySeparatorChar))
+            .FirstOrDefault() ?? _root;
+
+        folder.IsSelected = true;
+        folder.Focus();
+        RevealSelectedTreeRow();
     }
 
     private void RestoreWindowLayout(WindowSession session)
@@ -337,7 +365,9 @@ public partial class MainWindow : Window
         }
         _searchPaths = matches;
         // Restoring the selected path opens its ancestors without reopening old branches.
-        HashSet<string>? expanded = matches is null && !keepOnlySearchBranch ? _expandedBeforeSearch : null;
+        HashSet<string>? expanded = session is not null
+            ? (session.FilteredExpandedFolders ?? session.ExpandedFolders)?.ToHashSet(StringComparer.Ordinal)
+            : matches is null && !keepOnlySearchBranch ? _expandedBeforeSearch : null;
 
         _updatingTree = true;
         try
@@ -932,6 +962,7 @@ public partial class MainWindow : Window
             SearchText = TreeSearch.Text,
             TreePathBeforeSearch = _selectionBeforeSearch,
             ExpandedFolders = _expandedBeforeSearch?.ToArray() ?? (_root is null ? null : ExpandedFolders(_root).ToArray()),
+            FilteredExpandedFolders = _searchPaths is not null && _root is not null ? ExpandedFolders(_root).ToArray() : null,
             TreeHorizontalOffset = tree?.HorizontalOffset,
             TreeVerticalOffset = tree?.VerticalOffset,
             PreviewHorizontalOffset = preview?.HorizontalOffset,
