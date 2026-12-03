@@ -361,6 +361,7 @@
         {
             if (_state.SelectedTreePath is string selection && _searchPaths.Contains(selection))
             {
+                string? parent = Path.GetDirectoryName(selection);
                 if (_searchExpandedFolders.Contains(selection))
                 {
                     _expandedFolders.RemoveWhere(path =>
@@ -369,8 +370,12 @@
                         !path.StartsWith(selection + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
                     _expandedFolders.Add(selection);
                 }
+                else if (parent is not null && _searchExpandedFolders.Contains(parent))
+                {
+                    // A selected result inside an expanded folder should replace the old branch too.
+                    _expandedFolders.Clear();
+                }
 
-                string? parent = Path.GetDirectoryName(selection);
                 while (!string.IsNullOrEmpty(parent))
                 {
                     _expandedFolders.Add(parent);

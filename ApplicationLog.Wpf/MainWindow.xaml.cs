@@ -320,6 +320,9 @@ public partial class MainWindow : Window
         string? selection = SelectedTreePath;
         bool keepSelectedFolderExpanded = matches is null &&
             FileTree.SelectedItem is TreeViewItem { IsExpanded: true, Tag: Entry { Folder: true } };
+        bool keepOnlySearchBranch = matches is null &&
+            (FileTree.SelectedItem is TreeViewItem { Tag: Entry { Folder: false } } ||
+                (keepSelectedFolderExpanded && selection != "."));
         if (_searchPaths is null)
         {
             _expandedBeforeSearch = ExpandedFolders(_root).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -333,14 +336,8 @@ public partial class MainWindow : Window
             selection = session.TreePath;
         }
         _searchPaths = matches;
-        HashSet<string>? expanded = matches is null ? _expandedBeforeSearch : null;
-        if (keepSelectedFolderExpanded && selection is not null && selection != ".")
-        {
-            expanded?.RemoveWhere(path => path != "." &&
-                !string.Equals(path, selection, StringComparison.OrdinalIgnoreCase) &&
-                !selection.StartsWith(path + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) &&
-                !path.StartsWith(selection + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
-        }
+        // Restoring the selected path opens its ancestors without reopening old branches.
+        HashSet<string>? expanded = matches is null && !keepOnlySearchBranch ? _expandedBeforeSearch : null;
 
         _updatingTree = true;
         try
