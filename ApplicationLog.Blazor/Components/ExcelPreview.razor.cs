@@ -1,6 +1,5 @@
 using Applications;
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Web;
 
 namespace ApplicationLog.Components;
 
@@ -9,6 +8,8 @@ public partial class ExcelPreview
     [Parameter, EditorRequired] public Sheet[] Sheets { get; set; } = [];
 
     private int _sheetIndex;
+
+    private Sheet? SelectedSheet => Sheets.Length == 0 ? null : Sheets[_sheetIndex];
 
     protected override void OnParametersSet()
     {

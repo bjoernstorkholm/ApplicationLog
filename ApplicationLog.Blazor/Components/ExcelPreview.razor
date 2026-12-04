@@ -1,13 +1,10 @@
-@using Applications
-
 <section class="workbook-preview" aria-label="Excel workbook preview">
-    @if (Sheets.Length == 0)
+    @if (SelectedSheet is not { } sheet)
     {
         <p class="sheet-notice">This workbook has no worksheets.</p>
     }
     else
     {
-        Sheet sheet = Sheets[_sheetIndex];
         <label class="sheet-picker">
             Worksheet
             <select @bind="_sheetIndex">
