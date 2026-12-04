@@ -1,6 +1,4 @@
 @page "/"
-@using System.Globalization
-@using Microsoft.JSInterop
 
 <header class="masthead">
     <h1>ApplicationLog</h1>
@@ -62,8 +60,6 @@
             }
         </div>
         <div class="tree-pane-scroll" @ref="_tree">
-            @{ FileEntry[] visibleEntries = _searchPaths is null
-                   ? _entries : _entries.Where(entry => _searchPaths.Contains(entry.RelativePath)).ToArray(); }
             @if (_rootError is not null)
             {
                 <p class="message" role="status">@_rootError</p>
@@ -72,7 +68,7 @@
             {
                 <p class="message error" role="status">@_searchError</p>
             }
-            else if (visibleEntries.Length == 0)
+            else if (VisibleEntries is not { Length: > 0 } visibleEntries)
             {
                 <p class="message" role="status">@(_searchPaths is null ? "This folder is empty." : "No matching files or folders.")</p>
             }

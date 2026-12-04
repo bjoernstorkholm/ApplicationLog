@@ -42,6 +42,7 @@ public partial class Home : IAsyncDisposable
     private bool _savePending;
     private bool _revealTreeSelection;
 
+    private FileEntry[] VisibleEntries => ApplicationFiles.FilterBySearchPaths(_entries, _searchPaths);
     private string SearchText => _state.SearchText ?? "";
     private bool SortDescending => _state.SortDescending ?? _state.SortByDate;
     private IReadOnlySet<string> VisibleExpandedFolders =>

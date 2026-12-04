@@ -46,7 +46,7 @@ public partial class TreeNode
         try
         {
             FileEntry[] children = Files.List(Entry.RelativePath, SortByDate, SortDescending);
-            _children = SearchPaths is null ? children : children.Where(child => SearchPaths.Contains(child.RelativePath)).ToArray();
+            _children = ApplicationFiles.FilterBySearchPaths(children, SearchPaths);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

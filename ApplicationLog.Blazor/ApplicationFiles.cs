@@ -42,6 +42,9 @@ public sealed class ApplicationFiles(string root)
             : entries.ThenBy(entry => entry.Name, names)).ToArray();
     }
 
+    internal static FileEntry[] FilterBySearchPaths(FileEntry[] entries, IReadOnlySet<string>? paths) =>
+        paths is null ? entries : entries.Where(entry => paths.Contains(entry.RelativePath)).ToArray();
+
     public HashSet<string> SearchTree(string query) => DirectoryNameSearch.Find(Resolve(""), query);
 
     public int CountFolders() =>
