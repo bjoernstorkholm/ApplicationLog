@@ -10,7 +10,7 @@
         @switch (block)
         {
             case WordParagraph paragraph:
-                @RenderParagraph(paragraph)
+                <WordParagraphPreview Paragraph="paragraph" />
                 break;
             case WordTable table:
                 <div class="word-table-scroll">
@@ -24,7 +24,7 @@
                                         <td>
                                             @foreach (WordParagraph innerParagraph in cell)
                                             {
-                                                @RenderParagraph(innerParagraph)
+                                                <WordParagraphPreview Paragraph="innerParagraph" />
                                             }
                                         </td>
                                     }
@@ -37,10 +37,3 @@
         }
     }
 </article>
-
-@code {
-    private static RenderFragment RenderParagraph(WordParagraph paragraph) => @<p class="word-paragraph">@foreach (WordRun run in paragraph.Runs)
-    {
-        <span class="@(run.Bold ? "word-bold" : null) @(run.Italic ? "word-italic" : null)">@run.Text</span>
-    }</p>;
-}

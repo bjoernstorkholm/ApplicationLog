@@ -29,7 +29,7 @@ public partial class PdfPreview : IAsyncDisposable
 
         _renderedPath = RelativePath;
         string rootKey = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Files.Root)));
-        string documentUrl = "/preview?path=" + Uri.EscapeDataString(RelativePath);
+        string documentUrl = "/" + ApplicationFiles.PreviewUrl(RelativePath);
         _source = $"/pdf-viewer/web/viewer.html?file={Uri.EscapeDataString(documentUrl)}" +
             $"&appZoom={Math.Clamp(Zoom, 50, 200)}&scope={rootKey}";
     }

@@ -1,0 +1,6 @@
+@using Applications
+
+<p class="word-paragraph">@foreach (WordRun run in Paragraph.Runs)
+    {
+        <span class="@(run.Bold ? "word-bold" : null) @(run.Italic ? "word-italic" : null)">@run.Text</span>
+    }</p>

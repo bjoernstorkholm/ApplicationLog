@@ -122,7 +122,7 @@
             @if (_selected is { } document)
             {
                 string? type = ApplicationFiles.PreviewType(document.RelativePath);
-                string url = "preview?path=" + Uri.EscapeDataString(document.RelativePath);
+                string url = ApplicationFiles.PreviewUrl(document.RelativePath);
                 @if (type == "application/pdf")
                 {
                     <PdfPreview @key="document.RelativePath" RelativePath="@document.RelativePath" Zoom="_state.PreviewZoom" />

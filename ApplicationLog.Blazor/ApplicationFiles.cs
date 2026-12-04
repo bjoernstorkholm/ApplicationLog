@@ -83,6 +83,9 @@ public sealed class ApplicationFiles(string root)
         });
     }
 
+    internal static string PreviewUrl(string relativePath) =>
+        "preview?path=" + Uri.EscapeDataString(relativePath);
+
     public static string? PreviewType(string path) => Path.GetExtension(path).ToLowerInvariant() switch
     {
         ".pdf" => "application/pdf",

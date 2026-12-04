@@ -1,0 +1,11 @@
+.word-paragraph {
+    min-height: 1.5em;
+    margin: 0;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    tab-size: 4;
+}
+
+.word-bold { font-weight: 700; }
+.word-italic { font-style: italic; }

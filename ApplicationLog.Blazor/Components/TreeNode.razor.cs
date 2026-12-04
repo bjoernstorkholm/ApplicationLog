@@ -30,6 +30,10 @@ public partial class TreeNode
     private string Modified => Entry.Modified.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
     private string Timestamp => Entry.Modified.ToString("O", CultureInfo.InvariantCulture);
 
+    private Task ToggleFolder() => OnToggle.InvokeAsync(Entry);
+
+    private Task SelectFile() => OnSelect.InvokeAsync(Entry);
+
     protected override void OnParametersSet()
     {
         bool expanded = Entry.IsFolder && ExpandedFolders.Contains(Entry.RelativePath);
