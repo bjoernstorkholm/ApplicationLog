@@ -17,7 +17,7 @@ public sealed class ApplicationFiles(string root)
 
     public FileEntry[] List(string relativePath, bool sortByDate = false, bool? descending = null)
     {
-        var directory = new DirectoryInfo(Resolve(relativePath));
+        DirectoryInfo directory = new DirectoryInfo(Resolve(relativePath));
         IOrderedEnumerable<FileEntry> entries = directory.EnumerateFileSystemInfos()
             .Where(entry => (entry.Attributes & FileAttributes.ReparsePoint) == 0)
             .Select(entry => new FileEntry(entry.Name, Path.GetRelativePath(Root, entry.FullName),
@@ -111,7 +111,7 @@ public sealed class ApplicationFiles(string root)
 
     public string ResolveFile(string relativePath)
     {
-        var path = Resolve(relativePath);
+        string path = Resolve(relativePath);
         if ((File.GetAttributes(path) & FileAttributes.Directory) != 0)
             throw new FileNotFoundException();
 
@@ -125,7 +125,7 @@ public sealed class ApplicationFiles(string root)
         if (!CanOpenOnDesktop(relativePath))
             throw new InvalidOperationException("This file type cannot be opened from ApplicationLog.");
 
-        using var process = Process.Start(new ProcessStartInfo(ResolveFile(relativePath))
+        using Process? process = Process.Start(new ProcessStartInfo(ResolveFile(relativePath))
         {
             UseShellExecute = true,
             Verb = "open"
@@ -134,10 +134,10 @@ public sealed class ApplicationFiles(string root)
 
     private string Resolve(string relativePath)
     {
-        var path = Root;
+        string path = Root;
         RejectLink(path);
-        var separators = new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar };
-        foreach (var segment in relativePath.Split(separators, StringSplitOptions.RemoveEmptyEntries))
+        char[] separators = new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar };
+        foreach (string segment in relativePath.Split(separators, StringSplitOptions.RemoveEmptyEntries))
         {
             if (segment is "." or ".." || segment.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
                 throw new FileNotFoundException();

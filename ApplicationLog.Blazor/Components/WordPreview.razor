@@ -39,8 +39,6 @@
 </article>
 
 @code {
-    [Parameter, EditorRequired] public WordBlock[] Blocks { get; set; } = [];
-
     private static RenderFragment RenderParagraph(WordParagraph paragraph) => @<p class="word-paragraph">@foreach (WordRun run in paragraph.Runs)
     {
         <span class="@(run.Bold ? "word-bold" : null) @(run.Italic ? "word-italic" : null)">@run.Text</span>

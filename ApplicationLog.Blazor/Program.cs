@@ -3,19 +3,20 @@ using ApplicationLog.Components;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.FileProviders;
 
-var builder = WebApplication.CreateBuilder(args);
+WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 builder.WebHost.UseStaticWebAssets();
 builder.WebHost.ConfigureKestrel(options => options.ListenLocalhost(5176));
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 builder.Services.AddSingleton(new ApplicationFiles(builder.Configuration["ApplicationsFolder"]!));
 
-var app = builder.Build();
+WebApplication app = builder.Build();
 app.Use(async (context, next) =>
 {
-    var origin = context.Request.Headers.Origin.ToString();
+    string origin = context.Request.Headers.Origin.ToString();
     if (origin.Length > 0 && origin != "http://localhost:5176")
     {
         context.Response.StatusCode = StatusCodes.Status403Forbidden;
+
         return;
     }
 
@@ -41,7 +42,7 @@ app.UseStaticFiles(new StaticFileOptions
 app.MapStaticAssets();
 app.MapGet("/preview", (string path, ApplicationFiles files) =>
 {
-    var contentType = ApplicationFiles.PreviewType(path);
+    string? contentType = ApplicationFiles.PreviewType(path);
     if (contentType is null)
         return Results.NotFound();
 

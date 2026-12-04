@@ -145,6 +145,7 @@ internal sealed partial class PdfPreviewHost : Grid, IDisposable
             if (!IsLocalUrl(args.Request.Uri))
             {
                 args.Response = environment.CreateWebResourceResponse(null, 403, "Forbidden", "");
+
                 return;
             }
 
@@ -157,6 +158,7 @@ internal sealed partial class PdfPreviewHost : Grid, IDisposable
                 if (!assetPath.StartsWith(assetRoot, StringComparison.OrdinalIgnoreCase))
                 {
                     args.Response = environment.CreateWebResourceResponse(null, 403, "Forbidden", "");
+
                     return;
                 }
 

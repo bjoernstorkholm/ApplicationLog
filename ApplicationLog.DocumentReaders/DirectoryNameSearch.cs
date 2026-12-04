@@ -12,7 +12,7 @@ public static class DirectoryNameSearch
         EnumerationOptions options = new() { AttributesToSkip = FileAttributes.ReparsePoint };
         Stack<(DirectoryInfo Folder, bool IncludeContents)> pending = new();
         pending.Push((new DirectoryInfo(root), false));
-        while (pending.TryPop(out var current))
+        while (pending.TryPop(out (DirectoryInfo Folder, bool IncludeContents) current))
         {
             foreach (FileSystemInfo entry in current.Folder.EnumerateFileSystemInfos("*", options))
             {

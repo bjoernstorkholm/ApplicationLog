@@ -407,6 +407,7 @@ public partial class MainWindow : Window
                 FolderMessage.Text = "The applications folder could not be opened. Check the configured folder path.";
                 FolderMessage.Visibility = Visibility.Visible;
                 ClearPreview();
+
                 return;
             }
 
@@ -634,6 +635,7 @@ public partial class MainWindow : Window
             if (child.Tag is Entry entry && entry.Path == treePath)
             {
                 child.IsSelected = true;
+
                 return;
             }
 
@@ -650,6 +652,7 @@ public partial class MainWindow : Window
         if (SaveDraft())
         {
             ShowPreview(entry);
+
             return;
         }
 
@@ -746,6 +749,7 @@ public partial class MainWindow : Window
             {
                 _library.Describe(".");
                 using Process? explorer = Process.Start(new ProcessStartInfo(_library.Root) { UseShellExecute = true });
+
                 return;
             }
 
