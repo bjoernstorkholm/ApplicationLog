@@ -15,6 +15,7 @@ internal sealed class WindowSession
     public string? SearchText { get; set; }
     public string? TreePathBeforeSearch { get; set; }
     public string[]? ExpandedFolders { get; set; }
+    public string[]? FilteredExpandedFolders { get; set; }
     public double? TreeHorizontalOffset { get; set; }
     public double? TreeVerticalOffset { get; set; }
     public double? PreviewHorizontalOffset { get; set; }

@@ -86,6 +86,7 @@ public partial class Home : IAsyncDisposable
             if (_savePending)
             {
                 _savePending = false;
+                _state.SearchExpandedFolders = _searchExpandedFolders.ToArray();
                 await _sessionModule.InvokeVoidAsync("save", Files.Root, _state);
             }
         }
@@ -98,6 +99,30 @@ public partial class Home : IAsyncDisposable
         }
     }
 
+    private void RestoreSearchExpansion(string[]? saved)
+    {
+        if (_searchPaths is null)
+            return;
+
+        if (saved is not null)
+        {
+            _searchExpandedFolders.UnionWith(saved.Where(_searchPaths.Contains));
+            return;
+        }
+
+        // Older sessions only recorded the selected search result.
+        string? path = _state.SelectedTreePath;
+        if (path is null || !_searchPaths.Contains(path))
+            return;
+
+        string? parent = Path.GetDirectoryName(path);
+        while (!string.IsNullOrEmpty(parent))
+        {
+            _searchExpandedFolders.Add(parent);
+            parent = Path.GetDirectoryName(parent);
+        }
+    }
+
     private void Restore(BrowserSession saved)
     {
         _state = saved;
@@ -107,6 +132,7 @@ public partial class Home : IAsyncDisposable
         ReadRoot();
         ApplySearch();
         _state.SelectedTreePath = TryDescribe(saved.SelectedTreePath)?.RelativePath;
+        RestoreSearchExpansion(saved.SearchExpandedFolders);
         _selected = TryDescribe(saved.PreviewPath) is { IsFolder: false } document ? document : null;
         _state.PreviewPath = _selected?.RelativePath;
     }

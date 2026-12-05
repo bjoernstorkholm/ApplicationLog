@@ -9,6 +9,60 @@ namespace ApplicationLog.Tests;
 
 public sealed class WpfTreeSearchTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void StartupSelectsFocusesAndRevealsExpandedFolderWhileKeepingDocumentPreview(bool filtered)
+    {
+        using TestDirectory fixtures = new();
+        string folderPath = Path.Combine("Report", "2026");
+        string previewPath = Path.Combine("Archive", "old.txt");
+        fixtures.CreateText(previewPath, "Saved preview");
+        fixtures.CreateText(Path.Combine(folderPath, "Report.txt"), "");
+        string sessionPath = Path.Combine(fixtures.Path, "session.json");
+        WindowSession session = new()
+        {
+            TreePath = previewPath,
+            PreviewPath = previewPath,
+            ExpandedFolders = filtered ? [".", "Archive"] : [".", "Report", folderPath],
+            FilteredExpandedFolders = filtered ? [".", "Report", folderPath] : null,
+            SearchText = filtered ? "Report" : null
+        };
+        session.Save(sessionPath);
+
+        RunOnStaThread(() =>
+        {
+            MainWindow window = new(new Library(fixtures.Path), sessionPath);
+            try
+            {
+                TreeView tree = Assert.IsType<TreeView>(window.FindName("FileTree"));
+                window.Show();
+                DateTime deadline = DateTime.UtcNow.AddSeconds(5);
+                while (tree.SelectedItem is not TreeViewItem { IsKeyboardFocused: true } item ||
+                    item.Tag is not Entry entry || entry.Path != folderPath)
+                {
+                    Assert.True(DateTime.UtcNow < deadline, "The restored folder did not receive selection and keyboard focus.");
+                    Thread.Sleep(20);
+                    window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                }
+
+                window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                TreeViewItem folder = FindItem(FindItem(Root(tree), "Report"), "Report", "2026");
+                Assert.True(folder.IsExpanded);
+                Assert.Same(folder, tree.SelectedItem);
+                FrameworkElement header = Assert.IsAssignableFrom<FrameworkElement>(folder.Header);
+                double headerTop = header.TranslatePoint(new Point(), tree).Y;
+                Assert.InRange(headerTop, 0d, tree.ActualHeight - header.ActualHeight);
+                TextBlock document = Assert.IsType<TextBlock>(window.FindName("DocumentName"));
+                Assert.Equal("old.txt", document.Text);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
     [Fact]
     public void ClearingSearchAfterSelectingAFileKeepsAndRevealsOnlyItsBranch()
     {
@@ -16,56 +70,64 @@ public sealed class WpfTreeSearchTests
         fixtures.CreateText("Archive/old.txt", "");
         fixtures.CreateText("Report/2026/selected.txt", "");
 
+        RunOnStaThread(() =>
+        {
+            MainWindow window = new(new Library(fixtures.Path), sessionPath: null);
+            try
+            {
+                TreeView tree = Assert.IsType<TreeView>(window.FindName("FileTree"));
+                TextBox search = Assert.IsType<TextBox>(window.FindName("TreeSearch"));
+                Button clear = Assert.IsType<Button>(window.FindName("ClearSearchButton"));
+
+                TreeViewItem archive = FindItem(Root(tree), "Archive");
+                archive.IsExpanded = true;
+                FindItem(archive, "Archive", "old.txt").IsSelected = true;
+
+                search.Text = "Report";
+                DateTime deadline = DateTime.UtcNow.AddSeconds(5);
+                while (Root(tree).Items.OfType<TreeViewItem>().Any(item => item.Tag is Entry { Name: "Archive" }))
+                {
+                    Assert.True(DateTime.UtcNow < deadline, "The search did not filter the tree.");
+                    Thread.Sleep(20);
+                    window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                }
+
+                TreeViewItem report = FindItem(Root(tree), "Report");
+                report.IsExpanded = true;
+                TreeViewItem year = FindItem(report, "Report", "2026");
+                year.IsExpanded = true;
+                FindItem(year, "Report", "2026", "selected.txt").IsSelected = true;
+
+                object? revealed = null;
+                tree.RequestBringIntoView += (_, args) => revealed = args.TargetObject;
+                clear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+
+                TreeViewItem root = Root(tree);
+                Assert.False(FindItem(root, "Archive").IsExpanded);
+                report = FindItem(root, "Report");
+                Assert.True(report.IsExpanded);
+                year = FindItem(report, "Report", "2026");
+                Assert.True(year.IsExpanded);
+                TreeViewItem file = FindItem(year, "Report", "2026", "selected.txt");
+                Assert.Same(file, tree.SelectedItem);
+                Assert.Same(file.Header, revealed);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    private static void RunOnStaThread(Action action)
+    {
         ExceptionDispatchInfo? failure = null;
         Thread thread = new(() =>
         {
             try
             {
-                MainWindow window = new(new Library(fixtures.Path), sessionPath: null);
-                try
-                {
-                    TreeView tree = Assert.IsType<TreeView>(window.FindName("FileTree"));
-                    TextBox search = Assert.IsType<TextBox>(window.FindName("TreeSearch"));
-                    Button clear = Assert.IsType<Button>(window.FindName("ClearSearchButton"));
-
-                    TreeViewItem archive = FindItem(Root(tree), "Archive");
-                    archive.IsExpanded = true;
-                    FindItem(archive, "Archive", "old.txt").IsSelected = true;
-
-                    search.Text = "Report";
-                    DateTime deadline = DateTime.UtcNow.AddSeconds(5);
-                    while (Root(tree).Items.OfType<TreeViewItem>().Any(item => item.Tag is Entry { Name: "Archive" }))
-                    {
-                        Assert.True(DateTime.UtcNow < deadline, "The search did not filter the tree.");
-                        Thread.Sleep(20);
-                        window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
-                    }
-
-                    TreeViewItem report = FindItem(Root(tree), "Report");
-                    report.IsExpanded = true;
-                    TreeViewItem year = FindItem(report, "Report", "2026");
-                    year.IsExpanded = true;
-                    FindItem(year, "Report", "2026", "selected.txt").IsSelected = true;
-
-                    object? revealed = null;
-                    tree.RequestBringIntoView += (_, args) => revealed = args.TargetObject;
-                    clear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
-
-                    TreeViewItem root = Root(tree);
-                    Assert.False(FindItem(root, "Archive").IsExpanded);
-                    report = FindItem(root, "Report");
-                    Assert.True(report.IsExpanded);
-                    year = FindItem(report, "Report", "2026");
-                    Assert.True(year.IsExpanded);
-                    TreeViewItem file = FindItem(year, "Report", "2026", "selected.txt");
-                    Assert.Same(file, tree.SelectedItem);
-                    Assert.Same(file.Header, revealed);
-                }
-                finally
-                {
-                    window.Close();
-                }
+                action();
             }
             catch (Exception exception)
             {

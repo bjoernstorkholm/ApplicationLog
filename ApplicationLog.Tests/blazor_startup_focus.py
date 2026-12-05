@@ -1,0 +1,95 @@
+"""Run with python after installing Playwright, Chromium and the .NET 10 SDK."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import os
+import subprocess
+import time
+import urllib.request
+
+from playwright.sync_api import expect, sync_playwright
+
+
+def verify_startup(page):
+    folder = page.get_by_role("button", name="Company", exact=False)
+    nested = page.get_by_role("button", name="Interview", exact=False)
+    document = page.get_by_role("button", name="notes.txt", exact=False)
+    for filtered in (False, True):
+        if filtered:
+            page.get_by_role("searchbox").fill("Interview")
+            expect(folder).to_have_attribute("aria-expanded", "false")
+        folder.click()
+        nested.click()
+        document.click()
+        expect(document).to_have_attribute("aria-pressed", "true")
+        page.wait_for_function(
+            """() => Object.keys(localStorage).some(key =>
+                JSON.parse(localStorage[key])?.state?.selectedTreePath?.endsWith('notes.txt'))"""
+        )
+        page.reload()
+        expect(nested).to_be_focused()
+        expect(nested).to_have_attribute("aria-pressed", "true")
+        expect(nested).to_have_attribute("aria-expanded", "true")
+        expect(page.get_by_role("heading", name="notes.txt")).to_be_visible()
+        nested.press("ArrowRight")
+        expect(document).to_be_focused()
+        expect(document).to_have_attribute("aria-pressed", "true")
+
+    # Reopen an older session saved before filtered expansion was recorded.
+    page.wait_for_function(
+        """() => Object.keys(localStorage).some(key =>
+            JSON.parse(localStorage[key])?.state?.selectedTreePath?.endsWith('notes.txt'))"""
+    )
+    page.add_init_script("""(() => {
+        for (const key of Object.keys(localStorage)) {
+            if (key.startsWith('ApplicationLog:session:')) {
+                const session = JSON.parse(localStorage[key]);
+                delete session.state.searchExpandedFolders;
+                localStorage.setItem(key, JSON.stringify(session));
+            }
+        }
+    })()""")
+    page.reload()
+    expect(nested).to_be_focused()
+    expect(nested).to_have_attribute("aria-pressed", "true")
+
+
+def main():
+    repo = Path(__file__).resolve().parents[1]
+    url = "http://localhost:5176"
+    with TemporaryDirectory() as root:
+        nested = Path(root) / "Company" / "Interview"
+        nested.mkdir(parents=True)
+        (nested / "notes.txt").write_text("Fixture", encoding="utf-8")
+        app = subprocess.Popen(
+            ["dotnet", "run", "--project", "ApplicationLog.Blazor", "--no-launch-profile"],
+            cwd=repo,
+            env={**os.environ, "ApplicationsFolder": root},
+        )
+        try:
+            deadline = time.monotonic() + 120
+            while app.poll() is None:
+                try:
+                    with urllib.request.urlopen(url, timeout=1):
+                        break
+                except OSError:
+                    pass
+                if time.monotonic() > deadline:
+                    raise TimeoutError("ApplicationLog did not start with the test fixture")
+                time.sleep(0.2)
+            else:
+                raise RuntimeError(f"ApplicationLog exited with code {app.returncode}")
+
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+                page = browser.new_page()
+                page.goto(url)
+                expect(page.get_by_role("link", name=root, exact=True)).to_be_visible()
+                verify_startup(page)
+                browser.close()
+        finally:
+            app.terminate()
+            app.wait(timeout=15)
+
+
+if __name__ == "__main__":
+    main()

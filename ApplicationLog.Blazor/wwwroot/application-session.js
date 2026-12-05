@@ -85,6 +85,31 @@ function navigateTree(event, tree, dotnet) {
     }
 }
 
+function focusRestoredFolder(tree, dotnet) {
+    const selected = tree.querySelector('.tree-row[aria-pressed="true"]');
+    const expanded = '.tree-row[aria-expanded="true"]';
+    const branch = selected?.closest(`li:has(> ${expanded})`);
+    let folder = branch?.querySelector(`:scope > ${expanded}`);
+    if (!folder) {
+        // With no selection in an open branch, use the first folder at the deepest open level.
+        const children = `:scope > ul > li > ${expanded}`;
+        let level = Array.from(tree.querySelectorAll(children));
+        while (level.length) {
+            folder = level[0];
+            level = level.flatMap(row => Array.from(row.parentElement.querySelectorAll(children)));
+        }
+    }
+
+    if (folder) {
+        folder.focus({ preventScroll: true });
+        if (folder !== selected) {
+            dotnet.invokeMethodAsync("SelectTreeRow", folder.dataset.treePath).catch(() => {});
+        } else {
+            revealSelectedTreeRow(tree);
+        }
+    }
+}
+
 export function attach(root, tree, preview, dotnet) {
     const old = sessions.get(root);
     if (old?.tree === tree) {
@@ -237,6 +262,7 @@ export function attach(root, tree, preview, dotnet) {
         preview.scrollTo(offset(previewPosition?.[0]), offset(previewPosition?.[1]));
         requestAnimationFrame(() => {
             restoring = false;
+            focusRestoredFolder(tree, dotnet);
         });
     });
 
