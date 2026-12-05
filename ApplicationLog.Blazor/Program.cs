@@ -6,7 +6,9 @@ using Microsoft.Extensions.FileProviders;
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 builder.WebHost.UseStaticWebAssets();
 builder.WebHost.ConfigureKestrel(options => options.ListenLocalhost(5176));
-builder.Services.AddRazorComponents().AddInteractiveServerComponents();
+builder.Services.AddRazorComponents().AddInteractiveServerComponents()
+    // A draft can have up to 200,000 UTF-16 code units, each escaped as six JSON bytes.
+    .AddHubOptions(options => options.MaximumReceiveMessageSize = 1_250_000);
 builder.Services.AddSingleton(new ApplicationFiles(builder.Configuration["ApplicationsFolder"]!));
 
 WebApplication app = builder.Build();
@@ -40,6 +42,8 @@ app.UseStaticFiles(new StaticFileOptions
     OnPrepareResponse = response => response.Context.Response.Headers.XFrameOptions = "SAMEORIGIN"
 });
 app.MapStaticAssets();
+app.MapGet("/favicon.ico", () => Results.File(
+    typeof(App).Assembly.GetManifestResourceStream("ApplicationLog.Favicon")!, "image/x-icon"));
 app.MapGet("/preview", (string path, ApplicationFiles files) =>
 {
     string? contentType = ApplicationFiles.PreviewType(path);

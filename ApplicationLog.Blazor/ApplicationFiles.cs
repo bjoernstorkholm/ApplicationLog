@@ -15,6 +15,8 @@ public sealed class ApplicationFiles(string root)
 
     public string Root { get; } = Path.GetFullPath(root);
 
+    internal Library TextLibrary { get; } = new(root);
+
     public FileEntry[] List(string relativePath, bool sortByDate = false, bool? descending = null)
     {
         DirectoryInfo directory = new DirectoryInfo(Resolve(relativePath));
