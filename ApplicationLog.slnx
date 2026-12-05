@@ -3,8 +3,11 @@
     <File Path="AGENTS.md" />
     <File Path="CLAUDE.md" />
   </Folder>
+  <Folder Name="/Skills/">
+    <File Path=".agents/skills/skill-agents-master-link/skill-agents-master-link.md" />
+  </Folder>
   <Project Path="ApplicationLog.Blazor/ApplicationLog.Blazor.csproj" />
-  <Project Path="ApplicationLog.Wpf/ApplicationLog.Wpf.csproj" />
-  <Project Path="ApplicationLog.Tests/ApplicationLog.Tests.csproj" />
   <Project Path="ApplicationLog.DocumentReaders/ApplicationLog.DocumentReaders.csproj" />
+  <Project Path="ApplicationLog.Tests/ApplicationLog.Tests.csproj" />
+  <Project Path="ApplicationLog.Wpf/ApplicationLog.Wpf.csproj" />
 </Solution>
