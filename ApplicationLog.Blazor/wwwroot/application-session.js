@@ -102,7 +102,7 @@ function focusRestoredFolder(tree, dotnet) {
 
     if (folder) {
         folder.focus({ preventScroll: true });
-        if (folder !== selected) {
+        if (folder !== selected || !folder.parentElement.parentElement.closest("li")) {
             dotnet.invokeMethodAsync("SelectTreeRow", folder.dataset.treePath).catch(() => {});
         } else {
             revealSelectedTreeRow(tree);
@@ -286,12 +286,13 @@ export function attach(root, tree, preview, dotnet) {
     });
 }
 
-export function revealSelectedTreeRow(tree) {
+export function revealSelectedTreeRow(tree, focus = false) {
     const row = tree.querySelector('.tree-row[aria-pressed="true"]');
     if (!row) {
         return;
     }
 
+    if (focus) row.focus({ preventScroll: true });
     const bounds = row.getBoundingClientRect();
     const top = tree.getBoundingClientRect().top + tree.clientTop;
     const bottom = top + tree.clientHeight;

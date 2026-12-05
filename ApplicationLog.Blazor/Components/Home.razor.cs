@@ -40,6 +40,7 @@ public partial class Home : IAsyncDisposable
     private DotNetObjectReference<Home>? _interop;
     private bool _attached;
     private bool _savePending;
+    private bool _focusTreeSelection;
     private bool _revealTreeSelection;
 
     private FileEntry[] VisibleEntries => ApplicationFiles.FilterBySearchPaths(_entries, _searchPaths);
@@ -80,7 +81,8 @@ public partial class Home : IAsyncDisposable
             if (_revealTreeSelection)
             {
                 _revealTreeSelection = false;
-                await _sessionModule.InvokeVoidAsync("revealSelectedTreeRow", _tree);
+                await _sessionModule.InvokeVoidAsync("revealSelectedTreeRow", _tree, _focusTreeSelection);
+                _focusTreeSelection = false;
             }
 
             if (_savePending)
@@ -133,7 +135,7 @@ public partial class Home : IAsyncDisposable
         ApplySearch();
         _state.SelectedTreePath = TryDescribe(saved.SelectedTreePath)?.RelativePath;
         RestoreSearchExpansion(saved.SearchExpandedFolders);
-        _selected = TryDescribe(saved.PreviewPath) is { IsFolder: false } document ? document : null;
+        _selected = TryDescribe(saved.PreviewPath);
         _state.PreviewPath = _selected?.RelativePath;
     }
 
@@ -147,7 +149,7 @@ public partial class Home : IAsyncDisposable
         ReadRoot();
         ApplySearch();
         _state.SelectedTreePath = TryDescribe(_state.SelectedTreePath)?.RelativePath;
-        _selected = TryDescribe(_state.PreviewPath) is { IsFolder: false } document ? document : null;
+        _selected = TryDescribe(_state.PreviewPath);
         _state.PreviewPath = _selected?.RelativePath;
         _revealTreeSelection = true;
         _savePending = true;
@@ -275,7 +277,13 @@ public partial class Home : IAsyncDisposable
 
     private void ToggleFolder(FileEntry folder)
     {
-        _state.SelectedTreePath = folder.RelativePath;
+        if (string.IsNullOrEmpty(Path.GetDirectoryName(folder.RelativePath)))
+        {
+            SelectFolder(folder);
+            return;
+        }
+
+        SelectFolder(folder);
         if (_searchPaths is not null)
         {
             if (!_searchExpandedFolders.Remove(folder.RelativePath))
@@ -289,11 +297,6 @@ public partial class Home : IAsyncDisposable
 
         if (!_expandedFolders.Remove(folder.RelativePath))
         {
-            // Only one top-level branch is open at a time, as in the desktop tree.
-            if (Path.GetDirectoryName(folder.RelativePath) is null or "")
-                foreach (FileEntry sibling in _entries)
-                    _expandedFolders.Remove(sibling.RelativePath);
-
             _expandedFolders.Add(folder.RelativePath);
         }
 
@@ -314,8 +317,7 @@ public partial class Home : IAsyncDisposable
 
         if (entry.IsFolder)
         {
-            _state.SelectedTreePath = entry.RelativePath;
-            _savePending = true;
+            SelectFolder(entry);
         }
         else
         {
@@ -325,6 +327,44 @@ public partial class Home : IAsyncDisposable
         _revealTreeSelection = true;
         StateHasChanged();
     });
+
+    private void SelectFolder(FileEntry folder)
+    {
+        _state.SelectedTreePath = folder.RelativePath;
+        _savePending = true;
+        if (!string.IsNullOrEmpty(Path.GetDirectoryName(folder.RelativePath)))
+            return;
+
+        if (_searchPaths is null)
+        {
+            foreach (FileEntry sibling in _entries)
+                _expandedFolders.Remove(sibling.RelativePath);
+
+            _expandedFolders.Add(folder.RelativePath);
+            _state.ExpandedFolders = _expandedFolders.ToArray();
+        }
+        else
+        {
+            _searchExpandedFolders.Add(folder.RelativePath);
+        }
+
+        _focusTreeSelection = true;
+        _revealTreeSelection = true;
+        _openError = null;
+        _selected = null;
+        _state.PreviewPath = null;
+        try
+        {
+            FileEntry[] children = Files.List(folder.RelativePath, _state.SortByDate, _state.SortDescending);
+            FileEntry? first = ApplicationFiles.FilterBySearchPaths(children, _searchPaths).FirstOrDefault();
+            if (first is not null)
+                Select(first);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _openError = "This folder could not be read.";
+        }
+    }
 
     private void Select(FileEntry entry)
     {

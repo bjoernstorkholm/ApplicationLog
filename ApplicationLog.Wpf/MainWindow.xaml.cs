@@ -208,8 +208,12 @@ public partial class MainWindow : Window
             .ThenByDescending(item => ((Entry)item.Tag).Path.Count(character => character == Path.DirectorySeparatorChar))
             .FirstOrDefault() ?? _root;
 
+        bool alreadySelected = folder.IsSelected;
         folder.IsSelected = true;
-        folder.Focus();
+        if (folder.IsSelected)
+            folder.Focus();
+        if (alreadySelected && folder.Tag is Entry startupEntry && IsTopFolder(startupEntry) && SaveDraft())
+            SelectFirstChild(folder);
         RevealSelectedTreeRow();
     }
 
@@ -500,6 +504,16 @@ public partial class MainWindow : Window
                 if (e.ClickCount != 1)
                     return;
 
+                if (IsTopFolder(entry) && !ReferenceEquals(item, _root))
+                {
+                    if (item.IsSelected && SaveDraft())
+                        SelectFirstChild(item);
+                    else
+                        item.IsSelected = true;
+
+                    return;
+                }
+
                 item.Focus();
                 item.IsExpanded = !item.IsExpanded;
             };
@@ -673,15 +687,21 @@ public partial class MainWindow : Window
         }
     }
 
+    private static bool IsTopFolder(Entry entry) =>
+        entry.Folder && string.IsNullOrEmpty(Path.GetDirectoryName(entry.Path));
+
     private void SelectionChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
     {
-        if (_updatingTree || e.NewValue is not TreeViewItem { Tag: Entry { Folder: false } entry } item
-            || entry.Path == _selected?.Path)
+        if (_updatingTree || e.NewValue is not TreeViewItem { Tag: Entry entry } item
+            || (entry.Folder && !IsTopFolder(entry)) || entry.Path == _selected?.Path)
             return;
 
         if (SaveDraft())
         {
-            ShowPreview(entry);
+            if (entry.Folder)
+                SelectFirstChild(item);
+            else
+                ShowPreview(entry);
 
             return;
         }
@@ -698,6 +718,31 @@ public partial class MainWindow : Window
         {
             _updatingTree = false;
         }
+    }
+
+    private void SelectFirstChild(TreeViewItem folder)
+    {
+        folder.IsExpanded = true;
+        TreeViewItem? first = folder.Items.OfType<TreeViewItem>().FirstOrDefault(child => child.Tag is Entry);
+        if (first?.Tag is not Entry entry)
+        {
+            ClearPreview();
+            return;
+        }
+
+        _updatingTree = true;
+        try
+        {
+            first.IsSelected = true;
+            first.Focus();
+        }
+        finally
+        {
+            _updatingTree = false;
+        }
+
+        ShowPreview(entry);
+        RevealSelectedTreeRow();
     }
 
     private bool SaveDraft() => PreviewPane.Content is not TextEditor editor || editor.SaveDraft();
@@ -721,6 +766,12 @@ public partial class MainWindow : Window
         PreviewZoomControls.Visibility = Visibility.Collapsed;
         try
         {
+            if (entry.Folder)
+            {
+                PreviewPane.Content = new TextBlock { Text = $"Folder · Last modified {entry.Modified:g}" };
+                return;
+            }
+
             string extension = Path.GetExtension(entry.Name).ToLowerInvariant();
             PreviewPane.Content = extension == ".txt"
                 ? new TextEditor(_library, entry)

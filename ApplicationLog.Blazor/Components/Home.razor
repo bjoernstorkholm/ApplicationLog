@@ -94,7 +94,7 @@
             <div class="document-header">
                 <div class="pane-heading">
                     <h2>@selected.Name</h2>
-                    @if (ApplicationFiles.CanOpenOnDesktop(selected.RelativePath))
+                    @if (!selected.IsFolder && ApplicationFiles.CanOpenOnDesktop(selected.RelativePath))
                     {
                         <a class="path-link" href="#document-path" draggable="false" title="@FullPath(selected)"
                            @onclick="OpenSelected" @onclick:preventDefault>@FullPath(selected)</a>
@@ -123,7 +123,11 @@
             {
                 string? type = ApplicationFiles.PreviewType(document.RelativePath);
                 string url = ApplicationFiles.PreviewUrl(document.RelativePath);
-                @if (type == "application/pdf")
+                @if (document.IsFolder)
+                {
+                    <p>Folder · Last modified @document.Modified.ToString("g")</p>
+                }
+                else if (type == "application/pdf")
                 {
                     <PdfPreview @key="document.RelativePath" RelativePath="@document.RelativePath" Zoom="_state.PreviewZoom" />
                 }

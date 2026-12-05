@@ -10,12 +10,15 @@ namespace ApplicationLog.Tests;
 public sealed class WpfTreeSearchTests
 {
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void StartupSelectsFocusesAndRevealsExpandedFolderWhileKeepingDocumentPreview(bool filtered)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void StartupSelectsFirstChildOfTopFolderAndKeepsNestedFolderPreview(bool filtered, bool topLevel)
     {
         using TestDirectory fixtures = new();
-        string folderPath = Path.Combine("Report", "2026");
+        string folderPath = topLevel ? "Report" : Path.Combine("Report", "2026");
+        string expectedSelection = topLevel ? Path.Combine(folderPath, "Report.txt") : folderPath;
         string previewPath = Path.Combine("Archive", "old.txt");
         fixtures.CreateText(previewPath, "Saved preview");
         fixtures.CreateText(Path.Combine(folderPath, "Report.txt"), "");
@@ -39,7 +42,7 @@ public sealed class WpfTreeSearchTests
                 window.Show();
                 DateTime deadline = DateTime.UtcNow.AddSeconds(5);
                 while (tree.SelectedItem is not TreeViewItem { IsKeyboardFocused: true } item ||
-                    item.Tag is not Entry entry || entry.Path != folderPath)
+                    item.Tag is not Entry entry || entry.Path != expectedSelection)
                 {
                     Assert.True(DateTime.UtcNow < deadline, "The restored folder did not receive selection and keyboard focus.");
                     Thread.Sleep(20);
@@ -47,14 +50,16 @@ public sealed class WpfTreeSearchTests
                 }
 
                 window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
-                TreeViewItem folder = FindItem(FindItem(Root(tree), "Report"), "Report", "2026");
+                TreeViewItem report = FindItem(Root(tree), "Report");
+                TreeViewItem folder = topLevel ? report : FindItem(report, "Report", "2026");
                 Assert.True(folder.IsExpanded);
-                Assert.Same(folder, tree.SelectedItem);
+                Assert.Same(topLevel ? FindItem(report, "Report", "Report.txt") : folder, tree.SelectedItem);
                 FrameworkElement header = Assert.IsAssignableFrom<FrameworkElement>(folder.Header);
                 double headerTop = header.TranslatePoint(new Point(), tree).Y;
                 Assert.InRange(headerTop, 0d, tree.ActualHeight - header.ActualHeight);
                 TextBlock document = Assert.IsType<TextBlock>(window.FindName("DocumentName"));
-                Assert.Equal("old.txt", document.Text);
+                Assert.True(document.IsVisible);
+                Assert.Equal(topLevel ? "Report.txt" : "old.txt", document.Text);
             }
             finally
             {

@@ -53,12 +53,42 @@ def verify_startup(page):
     expect(nested).to_have_attribute("aria-pressed", "true")
 
 
+    # The first visible child of Company is itself a folder.
+    folder.click()
+    expect(nested).to_have_attribute("aria-pressed", "true")
+    expect(nested).to_be_focused()
+    expect(page.get_by_role("heading", name="Interview")).to_be_visible()
+
+    page.get_by_role("searchbox").fill("")
+    archive = page.get_by_role("button", name="Archive", exact=False)
+    archive.click()
+    first = page.get_by_role("button", name="log.txt", exact=False)
+    expect(first).to_have_attribute("aria-pressed", "true")
+    expect(first).to_be_focused()
+    expect(page.get_by_role("heading", name="log.txt")).to_be_visible()
+    page.wait_for_function(
+        """() => Object.keys(localStorage).some(key => {
+            if (!key.startsWith('ApplicationLog:session:')) return false;
+            const state = JSON.parse(localStorage[key]).state;
+            return state.selectedTreePath?.endsWith('log.txt') && state.previewPath === state.selectedTreePath;
+        })"""
+    )
+    page.reload()
+    expect(first).to_be_focused()
+    expect(first).to_have_attribute("aria-pressed", "true")
+    expect(page.get_by_role("heading", name="log.txt")).to_be_visible()
+
+
 def main():
     repo = Path(__file__).resolve().parents[1]
     url = "http://localhost:5176"
     with TemporaryDirectory() as root:
         nested = Path(root) / "Company" / "Interview"
         nested.mkdir(parents=True)
+        archive = Path(root) / "Archive"
+        archive.mkdir()
+        (archive / "log.txt").write_text("First", encoding="utf-8")
+        (archive / "another.txt").write_text("Second", encoding="utf-8")
         (nested / "notes.txt").write_text("Fixture", encoding="utf-8")
         app = subprocess.Popen(
             ["dotnet", "run", "--project", "ApplicationLog.Blazor", "--no-launch-profile"],
