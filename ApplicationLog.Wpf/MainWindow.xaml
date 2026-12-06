@@ -194,7 +194,7 @@
                     <TreeView x:Name="FileTree" Background="Transparent" BorderThickness="0"
                               AutomationProperties.Name="Folders and files"
                               SelectedItemChanged="SelectionChanged" TreeViewItem.Expanded="FolderExpanded"
-                              ScrollViewer.HorizontalScrollBarVisibility="Auto" />
+                              ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.CanContentScroll="False" />
                 </DockPanel>
             </Border>
             <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch"

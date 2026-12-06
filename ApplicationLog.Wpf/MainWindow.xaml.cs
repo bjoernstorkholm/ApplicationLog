@@ -463,6 +463,52 @@ public partial class MainWindow : Window
         RefreshTree(preserveView: true);
     }
 
+    private static IEnumerable<TreeViewItem> TreeRows(TreeViewItem parent)
+    {
+        yield return parent;
+        if (!parent.IsExpanded)
+            yield break;
+
+        foreach (TreeViewItem child in parent.Items.OfType<TreeViewItem>())
+        foreach (TreeViewItem row in TreeRows(child))
+            yield return row;
+    }
+
+    private static Dictionary<string, double> CaptureVisibleRows(TreeViewItem root, ScrollViewer scroll)
+    {
+        Dictionary<string, double> rows = new();
+        foreach (TreeViewItem row in TreeRows(root))
+        {
+            if (row.Tag is not Entry entry || row.Header is not FrameworkElement header || !header.IsVisible)
+                continue;
+
+            double top = header.TranslatePoint(new Point(), scroll).Y;
+            if (top >= scroll.ViewportHeight)
+                break;
+
+            if (top + header.ActualHeight > 0)
+                rows.Add(entry.Path, top);
+        }
+
+        return rows;
+    }
+
+    private static double RestoredVerticalOffset(TreeViewItem root, ScrollViewer scroll,
+        Dictionary<string, double> before, double fallback)
+    {
+        List<double> offsets = [];
+        foreach (TreeViewItem row in TreeRows(root))
+        {
+            if (row.Tag is Entry entry && before.TryGetValue(entry.Path, out double previous) &&
+                row.Header is FrameworkElement { IsVisible: true } header)
+                offsets.Add(scroll.VerticalOffset + header.TranslatePoint(new Point(), scroll).Y - previous);
+        }
+
+        offsets.Sort();
+
+        return offsets.Count == 0 ? fallback : offsets[offsets.Count / 2];
+    }
+
     private void RefreshTree(bool preserveView = false)
     {
         string? treePath = SelectedTreePath;
@@ -472,6 +518,8 @@ public partial class MainWindow : Window
         ScrollViewer? scroll = preserveView ? FindScrollViewer(FileTree) : null;
         double vertical = scroll?.VerticalOffset ?? 0;
         double horizontal = scroll?.HorizontalOffset ?? 0;
+        Dictionary<string, double>? visibleRows = vertical > 0 && scroll is not null && _root is not null
+            ? CaptureVisibleRows(_root, scroll) : null;
         _updatingTree = true;
         try
         {
@@ -525,6 +573,12 @@ public partial class MainWindow : Window
                     // The rebuilt row must be attached to the visual tree before it can take keyboard focus.
                     FileTree.UpdateLayout();
                     selected.Focus();
+                }
+
+                if (visibleRows is { Count: > 0 } && scroll is not null)
+                {
+                    FileTree.UpdateLayout();
+                    vertical = RestoredVerticalOffset(_root, scroll, visibleRows, vertical);
                 }
 
                 scroll?.ScrollToHorizontalOffset(horizontal);

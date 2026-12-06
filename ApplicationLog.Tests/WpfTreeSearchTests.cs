@@ -190,23 +190,39 @@ public sealed class WpfTreeSearchTests
                 ScrollViewer scroll = Assert.IsType<ScrollViewer>(MainWindow.FindScrollViewer(tree));
                 scroll.ScrollToVerticalOffset(scroll.ScrollableHeight / 2);
                 window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
-                double offset = scroll.VerticalOffset;
-                Assert.True(offset > 0);
+                Assert.True(scroll.VerticalOffset > 0);
+                TreeViewItem anchor = Root(tree).Items.OfType<TreeViewItem>().First(item =>
+                    item.Header is FrameworkElement header && header.TranslatePoint(new Point(), scroll).Y >= 0);
+                string anchorPath = Assert.IsType<Entry>(anchor.Tag).Path;
+                double before = ((FrameworkElement)anchor.Header).TranslatePoint(new Point(), scroll).Y;
+                Assert.InRange(before, 0, scroll.ViewportHeight);
 
-                fixture.CreateText("Company/new.txt", "External change");
-                DateTime deadline = DateTime.UtcNow.AddSeconds(8);
-                while (!FindItem(Root(tree), "Company").Items.OfType<TreeViewItem>()
-                    .Any(item => item.Tag is Entry { Name: "new.txt" }))
+                string created = fixture.CreateText("Company/new.txt", "External change");
+                WaitForFile("new.txt", true);
+                string renamed = Path.Combine(fixture.Path, "Company", "renamed.txt");
+                File.Move(created, renamed);
+                WaitForFile("renamed.txt", true);
+                File.Delete(renamed);
+                WaitForFile("renamed.txt", false);
+
+                void WaitForFile(string name, bool exists)
                 {
-                    Assert.True(DateTime.UtcNow < deadline, "The new file did not appear in the expanded folder.");
-                    Thread.Sleep(20);
-                    window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                    DateTime deadline = DateTime.UtcNow.AddSeconds(8);
+                    while (FindItem(Root(tree), "Company").Items.OfType<TreeViewItem>()
+                        .Any(item => item.Tag is Entry e && e.Name == name) != exists)
+                    {
+                        Assert.True(DateTime.UtcNow < deadline, $"The watched tree did not update {name}.");
+                        Thread.Sleep(20);
+                        window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                    }
+
+                    FrameworkElement header = (FrameworkElement)FindItem(Root(tree), anchorPath).Header;
+                    Assert.InRange(Math.Abs(header.TranslatePoint(new Point(), scroll).Y - before), 0, 1);
                 }
 
                 folder = FindItem(Root(tree), "Company");
                 Assert.True(folder.IsExpanded);
                 selected = selectFolder ? folder : FindItem(folder, "Company", "keep.txt");
-                Assert.Equal(offset, scroll.VerticalOffset);
                 Assert.Same(selected, tree.SelectedItem);
                 Assert.True(focusSearch ? search.IsKeyboardFocused : selected.IsKeyboardFocused);
             }

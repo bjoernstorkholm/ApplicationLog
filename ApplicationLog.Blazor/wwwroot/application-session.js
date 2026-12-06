@@ -120,6 +120,8 @@ export function attach(root, tree, preview, dotnet) {
     let paneWidth = start.paneWidth;
     let previewPosition = start.previewPosition;
     let treePosition = start.treePosition;
+    let rows = tree.querySelectorAll(".tree-row");
+    let visibleRows = [];
     let frame;
     let frameEvents;
     let pendingFramePosition = previewPosition;
@@ -135,6 +137,22 @@ export function attach(root, tree, preview, dotnet) {
 
     function captureTree() {
         treePosition = [tree.scrollLeft, tree.scrollTop];
+        visibleRows = [];
+        if (!tree.scrollTop) return;
+
+        const top = tree.getBoundingClientRect().top + tree.clientTop;
+        let first = 0;
+        let end = rows.length;
+        while (first < end) {
+            const middle = Math.floor((first + end) / 2);
+            if (rows[middle].getBoundingClientRect().bottom <= top) first = middle + 1;
+            else end = middle;
+        }
+        for (let i = first; i < rows.length; i++) {
+            const y = rows[i].getBoundingClientRect().top - top;
+            if (y >= tree.clientHeight) break;
+            visibleRows.push({ row: rows[i], y });
+        }
     }
 
     function capturePreview() {
@@ -255,12 +273,21 @@ export function attach(root, tree, preview, dotnet) {
         if (!restoring) revealSelectedTreeRow(tree);
     });
     resize.observe(tree, { box: "border-box" });
-    // Blazor can refocus a moved button while applying a keyed tree update. Restore the
-    // last scroll offsets in the same render, before the browser delivers its scroll event.
-    const fileRefresh = new MutationObserver(() => {
-        if (!restoring) tree.scrollTo(offset(treePosition?.[0]), offset(treePosition?.[1]));
+    const fileRefresh = new MutationObserver(changes => {
+        if (!restoring && changes.some(change => change.target === tree && change.type === "attributes")) {
+            const top = tree.getBoundingClientRect().top + tree.clientTop;
+            // A renamed or re-sorted row can move on its own. Use the middle displacement
+            // of the surviving visible rows so one moved row cannot pull the viewport away.
+            const positions = visibleRows.filter(({ row }) => row.isConnected)
+                .map(({ row, y }) => tree.scrollTop + row.getBoundingClientRect().top - top - y)
+                .sort((a, b) => a - b);
+            tree.scrollTo(offset(treePosition?.[0]),
+                positions[Math.floor(positions.length / 2)] ?? offset(treePosition?.[1]));
+        }
+        rows = tree.querySelectorAll(".tree-row");
+        if (!restoring) captureTree();
     });
-    fileRefresh.observe(tree, { attributes: true, attributeFilter: ["data-file-revision"] });
+    fileRefresh.observe(tree, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-file-revision"] });
     const mutation = new MutationObserver(updateFrame);
     mutation.observe(preview, { childList: true, subtree: true });
     updateFrame();

@@ -210,14 +210,22 @@ def verify_folder_focus_after_reorder(page, root):
     expect(company).to_have_attribute("aria-pressed", "true")
     tree = page.locator(".tree-pane-scroll")
     tree.evaluate("element => element.scrollTop = 320")
-    offset = tree.evaluate("element => element.scrollTop")
-    assert offset > 0
+    # Keep track of what the user is reading, including a partially clipped row.
+    anchor = tree.evaluate("""tree => {
+        const top = tree.getBoundingClientRect().top + tree.clientTop;
+        const row = [...tree.querySelectorAll(".tree-row")].find(r => r.getBoundingClientRect().bottom > top);
+        return {path: row.dataset.treePath, y: row.getBoundingClientRect().top - top};
+    }""")
+    anchor_row = tree.locator(f'[data-tree-path="{anchor["path"]}"]')
+    assert tree.evaluate("element => element.scrollTop") > 0
 
     def expect_position():
-        # Allow post-render callbacks and browser layout to finish.
         page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
-        current = tree.evaluate("element => element.scrollTop")
-        assert current == offset, f"Tree scrolled from {offset} to {current}"
+        current = anchor_row.evaluate("""row => {
+            const tree = row.closest(".tree-pane-scroll");
+            return row.getBoundingClientRect().top - tree.getBoundingClientRect().top - tree.clientTop;
+        }""")
+        assert abs(current - anchor["y"]) <= 1, f"Visible row {anchor['path']} moved from {anchor['y']} to {current}"
         expect(company).to_have_attribute("aria-pressed", "true")
 
     move_company(2_010_000_000, "Archive", "Company")
