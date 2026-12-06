@@ -78,6 +78,44 @@ public sealed class WpfTreeSearchTests
     }
 
     [Fact]
+    public void TreeActionsOfferCreationEverywhereAndDeletionOnlyBelowTheRoot()
+    {
+        using TestDirectory fixture = new();
+        fixture.CreateText("Company/note.txt", "Example");
+        RunOnStaThread(() =>
+        {
+            MainWindow window = new(new Library(fixture.Path), sessionPath: null);
+            try
+            {
+                window.Show();
+                window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                TreeView tree = Assert.IsType<TreeView>(window.FindName("FileTree"));
+                TreeViewItem root = Root(tree);
+                TreeViewItem company = FindItem(root, "Company");
+                company.IsExpanded = true;
+                TreeViewItem file = FindItem(company, "Company", "note.txt");
+                foreach (TreeViewItem row in new[] { root, company, file })
+                {
+                    ContextMenu menu = Assert.IsType<ContextMenu>(row.ContextMenu);
+                    menu.PlacementTarget = row;
+                    menu.IsOpen = true;
+                    window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                    string[] commands = menu.Items.Cast<MenuItem>().Select(item => (string)item.Header).ToArray();
+                    Assert.Contains("New file…", commands);
+                    Assert.Contains("New folder…", commands);
+                    Assert.Contains("Add files…", commands);
+                    Assert.Equal(row != root, commands.Contains("Delete…"));
+                    menu.IsOpen = false;
+                }
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
     public void ImportingFilesUpdatesTheSelectedCompanyAndItsTree()
     {
         using TestDirectory fixture = new();

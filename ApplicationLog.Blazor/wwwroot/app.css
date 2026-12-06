@@ -253,3 +253,11 @@ h1, h2, h3, p { margin: 0; }
 .company-file-drop:hover .upload-choice { background: #104e40; }
 .company-file-drop:focus-within .upload-choice { outline: 2px solid #006550; outline-offset: 3px; }
 .company-file-drop:has(input:disabled) { opacity: .6; }
+
+.tree-actions { position: fixed; inset: auto; margin: 0; min-width: 10rem; max-width: 90vw; padding: .3rem; border: 1px solid #9eb4ad; border-radius: .4rem; color: #203733; }
+.tree-actions[open] { display: grid; }
+.tree-actions strong { padding: .35rem .65rem; overflow-wrap: anywhere; }
+.tree-actions button, .tree-import { display: block; width: 100%; text-align: left; padding: .4rem .65rem; border: 0; background: white; font: inherit; cursor: pointer; }
+.tree-actions button:hover, .tree-import:hover, .tree-import:focus-within { background: #e6f2ec; }
+.tree-import { position: relative; box-sizing: border-box; }
+.tree-import input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }

@@ -151,6 +151,7 @@ def verify_company_upload(page, root):
 def verify_file_events(page, root):
     search = page.get_by_role("searchbox")
     search.fill("Archive")
+    expect(page.locator('.tree-row[data-tree-path="Company"]')).to_have_count(0)
     archive = page.locator(".tree-row").filter(has_text="Archive").first
     expect(archive).to_have_attribute("aria-expanded", "false")
     archive.click()
@@ -173,6 +174,55 @@ def verify_file_events(page, root):
     expect(renamed_row).to_have_count(0)
     expect(keep).to_have_attribute("aria-pressed", "true")
     expect(search).to_have_value("Archive")
+
+
+def verify_tree_actions(page, root):
+    tree = page.locator(".tree-pane-scroll")
+    page.get_by_role("searchbox").fill("")
+    company = tree.locator('[data-tree-path="Company"]')
+    expect(company).to_be_visible()
+    company.click()
+    target = tree.locator('[data-tree-path="Company/Interview"]')
+    dialog = page.get_by_role("dialog", name="Tree actions")
+    target.click(button="right")
+    page.once("dialog", lambda prompt: prompt.accept("Meeting"))
+    dialog.get_by_role("button", name="New folder…").click()
+    expect(dialog).to_be_hidden()
+    assert (root / "Company" / "Interview" / "Meeting").is_dir()
+    target.click()
+    folder = tree.locator('[data-tree-path="Company/Interview/Meeting"]')
+    folder.focus()
+    folder.press("Shift+F10")
+    page.once("dialog", lambda prompt: prompt.accept("notes.txt"))
+    dialog.get_by_role("button", name="New file…").click()
+    expect(dialog).to_be_hidden()
+    folder.click()
+    note = tree.locator('[data-tree-path="Company/Interview/Meeting/notes.txt"]')
+    note.click(button="right")
+    dialog.get_by_label("Add files").set_input_files(
+        {"name": "agenda.txt", "mimeType": "text/plain", "buffer": b"Agenda"})
+    expect(dialog).to_be_hidden()
+    assert (root / "Company" / "Interview" / "Meeting" / "agenda.txt").read_bytes() == b"Agenda"
+    note.click(button="right")
+    page.once("dialog", lambda prompt: prompt.dismiss())
+    dialog.get_by_role("button", name="Delete…").click()
+    expect(dialog).to_be_hidden()
+    assert (root / "Company" / "Interview" / "Meeting" / "notes.txt").exists()
+    note.click(button="right")
+    page.once("dialog", lambda prompt: prompt.accept())
+    dialog.get_by_role("button", name="Delete…").click()
+    expect(note).to_have_count(0)
+    folder.click(button="right")
+    page.once("dialog", lambda prompt: prompt.accept())
+    dialog.get_by_role("button", name="Delete…").click()
+    expect(folder).to_have_count(0)
+    assert (root / "Company" / "Interview" / "notes.txt").read_text() == "Fixture"
+    tree.focus()
+    tree.press("Shift+F10")
+    expect(dialog).to_be_visible()
+    expect(dialog.get_by_role("button", name="Delete…")).to_have_count(0)
+    dialog.press("Escape")
+    expect(dialog).to_be_hidden()
 
 
 def main():
@@ -216,7 +266,12 @@ def main():
                 verify_startup(page)
                 verify_resize(page)
                 verify_company_upload(page, Path(root))
+                page.close()
+                page = browser.new_page()
+                page.goto(url)
+                expect(page.get_by_role("link", name=root, exact=True)).to_be_visible()
                 verify_file_events(page, Path(root))
+                verify_tree_actions(page, Path(root))
                 browser.close()
         finally:
             app.terminate()
