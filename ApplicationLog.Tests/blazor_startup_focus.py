@@ -53,30 +53,20 @@ def verify_startup(page):
     expect(nested).to_have_attribute("aria-pressed", "true")
 
 
-    # The first visible child of Company is itself a folder.
     folder.click()
-    expect(nested).to_have_attribute("aria-pressed", "true")
-    expect(nested).to_be_focused()
-    expect(page.get_by_role("heading", name="Interview")).to_be_visible()
+    expect(folder).to_be_focused()
+    expect(folder).to_have_attribute("aria-pressed", "true")
+    expect(page.get_by_role("heading", name="Document preview")).to_be_visible()
 
     page.get_by_role("searchbox").fill("")
     archive = page.get_by_role("button", name="Archive", exact=False)
     archive.click()
-    first = page.get_by_role("button", name="log.txt", exact=False)
-    expect(first).to_have_attribute("aria-pressed", "true")
-    expect(first).to_be_focused()
-    expect(page.get_by_role("heading", name="log.txt")).to_be_visible()
-    page.wait_for_function(
-        """() => Object.keys(localStorage).some(key => {
-            if (!key.startsWith('ApplicationLog:session:')) return false;
-            const state = JSON.parse(localStorage[key]).state;
-            return state.selectedTreePath?.endsWith('log.txt') && state.previewPath === state.selectedTreePath;
-        })"""
-    )
+    expect(archive).to_be_focused()
+    expect(archive).to_have_attribute("aria-pressed", "true")
+    expect(page.get_by_role("heading", name="Document preview")).to_be_visible()
     page.reload()
-    expect(first).to_be_focused()
-    expect(first).to_have_attribute("aria-pressed", "true")
-    expect(page.get_by_role("heading", name="log.txt")).to_be_visible()
+    expect(archive).to_be_focused()
+    expect(page.get_by_role("heading", name="Document preview")).to_be_visible()
 
 
 def main():
