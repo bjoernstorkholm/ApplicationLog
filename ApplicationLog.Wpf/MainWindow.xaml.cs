@@ -99,13 +99,10 @@ public partial class MainWindow : Window
                 try
                 {
                     Entry entry = _library.Describe(previewPath);
-                    if (!entry.Folder)
-                    {
-                        ShowPreview(entry);
-                        DocumentPreviews.RestoreWorksheet(PreviewPane.Content as FrameworkElement, session.Worksheet);
-                        if (PreviewPane.Content is PdfPreviewHost pdf)
-                            pdf.RestorePosition(session.PdfPosition);
-                    }
+                    ShowPreview(entry);
+                    DocumentPreviews.RestoreWorksheet(PreviewPane.Content as FrameworkElement, session.Worksheet);
+                    if (PreviewPane.Content is PdfPreviewHost pdf)
+                        pdf.RestorePosition(session.PdfPosition);
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
                 {
@@ -121,8 +118,13 @@ public partial class MainWindow : Window
 
             if (string.IsNullOrWhiteSpace(session.SearchText))
             {
-                if (session.ExpandedFolders is null && session.TreePath is string treePath)
-                    RestoreTreePath(treePath);
+                if (session.TreePath is string treePath)
+                {
+                    if (session.ExpandedFolders is null || treePath == ".")
+                        RestoreTreePath(treePath);
+                    else
+                        RestoreVisibleSelection(_root, treePath);
+                }
             }
             else
             {
@@ -196,6 +198,13 @@ public partial class MainWindow : Window
     {
         if (_root is null)
             return;
+
+        if (FileTree.SelectedItem is TreeViewItem selected && SelectedTreePath == savedPath)
+        {
+            selected.Focus();
+            RevealSelectedTreeRow();
+            return;
+        }
 
         TreeViewItem folder = ExpandedItems(_root)
             .Where(item => !ReferenceEquals(item, _root))
@@ -390,7 +399,7 @@ public partial class MainWindow : Window
 
             selection ??= _selectionBeforeSearch;
             if (selection is not null && (matches is null || selection == "." ||
-                (string.IsNullOrEmpty(Path.GetDirectoryName(selection)) && matches.Contains(selection))))
+                ((session is not null || string.IsNullOrEmpty(Path.GetDirectoryName(selection))) && matches.Contains(selection))))
             {
                 RestoreTreePath(selection);
                 if (keepSelectedFolderExpanded &&

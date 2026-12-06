@@ -26,13 +26,14 @@ def verify_startup(page):
                 JSON.parse(localStorage[key])?.state?.selectedTreePath?.endsWith('notes.txt'))"""
         )
         page.reload()
-        expect(nested).to_be_focused()
-        expect(nested).to_have_attribute("aria-pressed", "true")
-        expect(nested).to_have_attribute("aria-expanded", "true")
-        expect(page.get_by_role("heading", name="notes.txt")).to_be_visible()
-        nested.press("ArrowRight")
         expect(document).to_be_focused()
         expect(document).to_have_attribute("aria-pressed", "true")
+        expect(nested).to_have_attribute("aria-expanded", "true")
+        expect(page.get_by_role("heading", name="notes.txt")).to_be_visible()
+        document.press("ArrowUp")
+        expect(nested).to_be_focused()
+        nested.press("ArrowRight")
+        expect(document).to_be_focused()
 
     # Reopen an older session saved before filtered expansion was recorded.
     page.wait_for_function(
@@ -49,9 +50,21 @@ def verify_startup(page):
         }
     })()""")
     page.reload()
-    expect(nested).to_be_focused()
-    expect(nested).to_have_attribute("aria-pressed", "true")
+    expect(document).to_be_focused()
+    expect(document).to_have_attribute("aria-pressed", "true")
 
+    # The folder selection and the last document preview can be different.
+    nested.click()
+    expect(nested).to_have_attribute("aria-pressed", "true")
+    page.wait_for_function(
+        """() => Object.keys(localStorage).some(key => {
+            const state = JSON.parse(localStorage[key])?.state;
+            return state?.selectedTreePath?.endsWith('Interview') && state.previewPath?.endsWith('notes.txt');
+        })"""
+    )
+    page.reload()
+    expect(nested).to_be_focused()
+    expect(page.get_by_role("heading", name="notes.txt")).to_be_visible()
 
     folder.click()
     expect(folder).to_be_focused()
