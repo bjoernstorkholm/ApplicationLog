@@ -10,22 +10,27 @@ namespace ApplicationLog.Tests;
 public sealed class WpfTreeSearchTests
 {
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    [InlineData(true, true)]
-    public void StartupSelectsFirstChildOfTopFolderAndKeepsNestedFolderPreview(bool filtered, bool topLevel)
+    [InlineData(false, false, false)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, true, false)]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, true)]
+    public void StartupRestoresVisibleSelectionOrFocusesExpandedFolder(bool filtered, bool topLevel, bool savedFileVisible)
     {
         using TestDirectory fixtures = new();
         string folderPath = topLevel ? "Report" : Path.Combine("Report", "2026");
-        string expectedSelection = topLevel ? Path.Combine(folderPath, "Report.txt") : folderPath;
+        string filePath = Path.Combine(folderPath, "Report.txt");
+        string expectedSelection = savedFileVisible ? filePath : folderPath;
         string previewPath = Path.Combine("Archive", "old.txt");
         fixtures.CreateText(previewPath, "Saved preview");
         fixtures.CreateText(Path.Combine(folderPath, "Report.txt"), "");
         string sessionPath = Path.Combine(fixtures.Path, "session.json");
         WindowSession session = new()
         {
-            TreePath = previewPath,
+            TreePath = savedFileVisible ? filePath : previewPath,
             PreviewPath = previewPath,
             ExpandedFolders = filtered ? [".", "Archive"] : [".", "Report", folderPath],
             FilteredExpandedFolders = filtered ? [".", "Report", folderPath] : null,
@@ -53,13 +58,15 @@ public sealed class WpfTreeSearchTests
                 TreeViewItem report = FindItem(Root(tree), "Report");
                 TreeViewItem folder = topLevel ? report : FindItem(report, "Report", "2026");
                 Assert.True(folder.IsExpanded);
-                Assert.Same(topLevel ? FindItem(report, "Report", "Report.txt") : folder, tree.SelectedItem);
+                Assert.Same(savedFileVisible ? FindItem(folder, filePath) : folder, tree.SelectedItem);
                 FrameworkElement header = Assert.IsAssignableFrom<FrameworkElement>(folder.Header);
                 double headerTop = header.TranslatePoint(new Point(), tree).Y;
                 Assert.InRange(headerTop, 0d, tree.ActualHeight - header.ActualHeight);
                 TextBlock document = Assert.IsType<TextBlock>(window.FindName("DocumentName"));
-                Assert.True(document.IsVisible);
-                Assert.Equal(topLevel ? "Report.txt" : "old.txt", document.Text);
+                bool expectPreview = savedFileVisible || !topLevel;
+                Assert.Equal(expectPreview, document.IsVisible);
+                if (expectPreview)
+                    Assert.Equal("old.txt", document.Text);
             }
             finally
             {

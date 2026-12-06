@@ -48,6 +48,7 @@ public partial class MainWindow : Window
         _library = library;
         _sessionPath = sessionPath;
         InitializeComponent();
+        FileTree.SizeChanged += (_, _) => RevealSelectedTreeRow();
         _emptyPreview = PreviewPane.Content;
         _searchTimer.Tick += SearchTimerTick;
         RootPath.Text = library.Root;
@@ -98,13 +99,10 @@ public partial class MainWindow : Window
                 try
                 {
                     Entry entry = _library.Describe(previewPath);
-                    if (!entry.Folder)
-                    {
-                        ShowPreview(entry);
-                        DocumentPreviews.RestoreWorksheet(PreviewPane.Content as FrameworkElement, session.Worksheet);
-                        if (PreviewPane.Content is PdfPreviewHost pdf)
-                            pdf.RestorePosition(session.PdfPosition);
-                    }
+                    ShowPreview(entry);
+                    DocumentPreviews.RestoreWorksheet(PreviewPane.Content as FrameworkElement, session.Worksheet);
+                    if (PreviewPane.Content is PdfPreviewHost pdf)
+                        pdf.RestorePosition(session.PdfPosition);
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
                 {
@@ -120,8 +118,13 @@ public partial class MainWindow : Window
 
             if (string.IsNullOrWhiteSpace(session.SearchText))
             {
-                if (session.ExpandedFolders is null && session.TreePath is string treePath)
-                    RestoreTreePath(treePath);
+                if (session.TreePath is string treePath)
+                {
+                    if (session.ExpandedFolders is null || treePath == ".")
+                        RestoreTreePath(treePath);
+                    else
+                        RestoreVisibleSelection(_root, treePath);
+                }
             }
             else
             {
@@ -196,6 +199,13 @@ public partial class MainWindow : Window
         if (_root is null)
             return;
 
+        if (FileTree.SelectedItem is TreeViewItem selected && SelectedTreePath == savedPath)
+        {
+            selected.Focus();
+            RevealSelectedTreeRow();
+            return;
+        }
+
         TreeViewItem folder = ExpandedItems(_root)
             .Where(item => !ReferenceEquals(item, _root))
             .OrderByDescending(item =>
@@ -212,7 +222,7 @@ public partial class MainWindow : Window
         if (folder.IsSelected)
             folder.Focus();
         if (folder.IsSelected && folder.Tag is Entry startupEntry && IsTopFolder(startupEntry) && SaveDraft())
-            SelectFirstChild(folder);
+            SelectTopFolder(folder);
         RevealSelectedTreeRow();
     }
 
@@ -388,7 +398,7 @@ public partial class MainWindow : Window
 
             selection ??= _selectionBeforeSearch;
             if (selection is not null && (matches is null || selection == "." ||
-                (string.IsNullOrEmpty(Path.GetDirectoryName(selection)) && matches.Contains(selection))))
+                ((session is not null || string.IsNullOrEmpty(Path.GetDirectoryName(selection))) && matches.Contains(selection))))
             {
                 RestoreTreePath(selection);
                 if (keepSelectedFolderExpanded &&
@@ -507,7 +517,7 @@ public partial class MainWindow : Window
                 {
                     item.IsSelected = true;
                     if (item.IsSelected && SaveDraft())
-                        SelectFirstChild(item);
+                        SelectTopFolder(item);
 
                     return;
                 }
@@ -718,28 +728,11 @@ public partial class MainWindow : Window
         }
     }
 
-    private void SelectFirstChild(TreeViewItem folder)
+    private void SelectTopFolder(TreeViewItem folder)
     {
         folder.IsExpanded = true;
-        TreeViewItem? first = folder.Items.OfType<TreeViewItem>().FirstOrDefault(child => child.Tag is Entry);
-        if (first?.Tag is not Entry entry)
-        {
-            ClearPreview();
-            return;
-        }
-
-        _updatingTree = true;
-        try
-        {
-            first.IsSelected = true;
-            first.Focus();
-        }
-        finally
-        {
-            _updatingTree = false;
-        }
-
-        ShowPreview(entry);
+        folder.Focus();
+        ClearPreview();
         RevealSelectedTreeRow();
     }
 

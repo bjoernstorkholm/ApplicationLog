@@ -87,26 +87,24 @@ function navigateTree(event, tree, dotnet) {
 
 function focusRestoredFolder(tree, dotnet) {
     const selected = tree.querySelector('.tree-row[aria-pressed="true"]');
+    if (selected) {
+        revealSelectedTreeRow(tree, true);
+        return;
+    }
+
     const expanded = '.tree-row[aria-expanded="true"]';
-    const branch = selected?.closest(`li:has(> ${expanded})`);
-    let folder = branch?.querySelector(`:scope > ${expanded}`);
-    if (!folder) {
-        // With no selection in an open branch, use the first folder at the deepest open level.
-        const children = `:scope > ul > li > ${expanded}`;
-        let level = Array.from(tree.querySelectorAll(children));
-        while (level.length) {
-            folder = level[0];
-            level = level.flatMap(row => Array.from(row.parentElement.querySelectorAll(children)));
-        }
+    let folder;
+    // With no selection in an open branch, use the first folder at the deepest open level.
+    const children = `:scope > ul > li > ${expanded}`;
+    let level = Array.from(tree.querySelectorAll(children));
+    while (level.length) {
+        folder = level[0];
+        level = level.flatMap(row => Array.from(row.parentElement.querySelectorAll(children)));
     }
 
     if (folder) {
         folder.focus({ preventScroll: true });
-        if (folder !== selected || !folder.parentElement.parentElement.closest("li")) {
-            dotnet.invokeMethodAsync("SelectStartupFolder", folder.dataset.treePath).catch(() => {});
-        } else {
-            revealSelectedTreeRow(tree);
-        }
+        dotnet.invokeMethodAsync("SelectStartupFolder", folder.dataset.treePath).catch(() => {});
     }
 }
 
@@ -253,6 +251,10 @@ export function attach(root, tree, preview, dotnet) {
         }
         persist();
     }, { signal });
+    const resize = new ResizeObserver(() => {
+        if (!restoring) revealSelectedTreeRow(tree);
+    });
+    resize.observe(tree);
     const mutation = new MutationObserver(updateFrame);
     mutation.observe(preview, { childList: true, subtree: true });
     updateFrame();
@@ -279,6 +281,7 @@ export function attach(root, tree, preview, dotnet) {
         },
         dispose() {
             persist();
+            resize.disconnect();
             mutation.disconnect();
             frameEvents?.abort();
             events.abort();

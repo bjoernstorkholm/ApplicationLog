@@ -391,17 +391,6 @@ public partial class Home : IAsyncDisposable
         _openError = null;
         _selected = null;
         _state.PreviewPath = null;
-        try
-        {
-            FileEntry[] children = Files.List(folder.RelativePath, _state.SortByDate, _state.SortDescending);
-            FileEntry? first = ApplicationFiles.FilterBySearchPaths(children, _searchPaths).FirstOrDefault();
-            if (first is not null)
-                Select(first);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            _openError = "This folder could not be read.";
-        }
     }
 
     private void Select(FileEntry entry)
