@@ -65,6 +65,8 @@ public sealed class WpfTreeSearchTests
                 TextBlock document = Assert.IsType<TextBlock>(window.FindName("DocumentName"));
                 bool expectPreview = savedFileVisible || !topLevel;
                 Assert.Equal(expectPreview, document.IsVisible);
+                Border uploadPane = Assert.IsType<Border>(window.FindName("CompanyUploadPane"));
+                Assert.Equal(topLevel && !savedFileVisible, uploadPane.IsVisible);
                 if (expectPreview)
                     Assert.Equal("old.txt", document.Text);
             }

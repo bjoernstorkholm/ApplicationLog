@@ -151,14 +151,26 @@
                         </StackPanel>
                     </StackPanel>
                 </Border>
-                <ContentControl x:Name="PreviewPane" HorizontalContentAlignment="Stretch"
-                                VerticalContentAlignment="Stretch" AutomationProperties.Name="Document preview">
-                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <TextBlock Text="Document preview" FontSize="18" FontWeight="SemiBold"
-                                   HorizontalAlignment="Center" Margin="0,0,0,6" />
-                        <TextBlock Text="Select a file from the folder tree." Foreground="#465E5A" />
-                    </StackPanel>
-                </ContentControl>
+                <Grid>
+                    <ContentControl x:Name="PreviewPane" HorizontalContentAlignment="Stretch"
+                                    VerticalContentAlignment="Stretch" AutomationProperties.Name="Document preview">
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock Text="Document preview" FontSize="18" FontWeight="SemiBold"
+                                       HorizontalAlignment="Center" Margin="0,0,0,6" />
+                            <TextBlock Text="Select a file from the folder tree." Foreground="#465E5A" />
+                        </StackPanel>
+                    </ContentControl>
+                    <Border x:Name="CompanyUploadPane" Visibility="Collapsed" Background="White"
+                            AllowDrop="True" DragOver="UploadDragOver" Drop="UploadDrop">
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="440">
+                            <TextBlock x:Name="UploadHeading" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Text="Drop files here or choose files." Margin="0,8" />
+                            <Button Content="Choose files…" Click="ChooseUploadFiles" HorizontalAlignment="Left" />
+                            <TextBlock x:Name="UploadStatus" Margin="0,8" TextWrapping="Wrap"
+                                       AutomationProperties.LiveSetting="Polite" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
             </DockPanel>
         </Grid>
     </Grid>

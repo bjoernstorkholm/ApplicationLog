@@ -69,6 +69,33 @@ public sealed class Library(string root)
     public FileStream Open(string path) =>
         new(Resolve(path), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
 
+    public async Task AddCompanyFileAsync(string company, string name, Stream content)
+    {
+        if (company is "" or "." or ".." || company.IndexOfAny(['/', '\\', ':']) >= 0)
+            throw new ArgumentException("Select a company folder.");
+
+        if (string.IsNullOrWhiteSpace(name) || name is "." or ".." ||
+            name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name.IndexOfAny(['/', '\\', ':']) >= 0 ||
+            name.EndsWith('.') || name.EndsWith(' '))
+            throw new ArgumentException("Invalid file name.");
+
+        string directory = Resolve(company);
+        string destination = Path.Combine(directory, name);
+        string staging = Path.Combine(directory, $".{Guid.NewGuid():N}.tmp");
+        FileStream pending = new(staging, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        try
+        {
+            await using (pending)
+                await content.CopyToAsync(pending);
+
+            File.Move(staging, destination, overwrite: false);
+        }
+        finally
+        {
+            File.Delete(staging);
+        }
+    }
+
     internal TextDocument? ReadText(string path)
     {
         EnsureTextFile(path);

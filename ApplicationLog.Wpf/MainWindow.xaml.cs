@@ -700,6 +700,12 @@ public partial class MainWindow : Window
 
     private void SelectionChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
     {
+        Entry? company = (e.NewValue as TreeViewItem)?.Tag as Entry;
+        bool canUpload = company is not null && company.Path != "." && IsTopFolder(company);
+        CompanyUploadPane.Visibility = canUpload ? Visibility.Visible : Visibility.Collapsed;
+        UploadHeading.Text = canUpload ? $"Upload files to {company!.Name}" : "";
+        UploadStatus.Text = "";
+
         if (_updatingTree || e.NewValue is not TreeViewItem { Tag: Entry entry } item
             || (entry.Folder && !IsTopFolder(entry)) || entry.Path == _selected?.Path)
             return;
@@ -725,6 +731,75 @@ public partial class MainWindow : Window
         finally
         {
             _updatingTree = false;
+        }
+    }
+
+    private async void ChooseUploadFiles(object sender, RoutedEventArgs e)
+    {
+        if (FileTree.SelectedItem is not TreeViewItem { Tag: Entry company })
+            return;
+
+        Microsoft.Win32.OpenFileDialog picker = new() { Multiselect = true, Title = $"Add files to {company.Name}" };
+        if (picker.ShowDialog(this) == true)
+            await UploadFiles(company, picker.FileNames);
+    }
+
+    private void UploadDragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private async void UploadDrop(object sender, DragEventArgs e)
+    {
+        e.Handled = true;
+        if (FileTree.SelectedItem is TreeViewItem { Tag: Entry company } &&
+            e.Data.GetData(DataFormats.FileDrop) is string[] paths)
+            await UploadFiles(company, paths);
+    }
+
+    private async Task UploadFiles(Entry company, string[] paths)
+    {
+        if (!IsTopFolder(company) || company.Path == "." || paths.Length == 0)
+            return;
+
+        CompanyUploadPane.IsEnabled = false;
+        UploadStatus.Text = "Uploading…";
+        List<string> failed = [];
+        try
+        {
+            foreach (string path in paths)
+            {
+                string name = Path.GetFileName(path);
+                try
+                {
+                    await using FileStream content = File.OpenRead(path);
+                    await _library.AddCompanyFileAsync(company.Path, name, content);
+                }
+                catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
+                {
+                    failed.Add(name);
+                }
+            }
+
+            if (FileTree.SelectedItem is TreeViewItem { Tag: Entry selected } item && selected.Path == company.Path)
+            {
+                if (_searchPaths is not null)
+                    await SearchAsync(TreeSearch.Text.Trim(), _searchVersion);
+                else if (item.IsExpanded)
+                    LoadChildren(item, company);
+
+                if (SelectedTreePath == company.Path)
+                {
+                    UploadStatus.Text = $"Added {paths.Length - failed.Count} of {paths.Length} files.";
+                    if (failed.Count > 0)
+                        UploadStatus.Text += $" Could not add {string.Join(", ", failed)}. Check the names and whether the files already exist.";
+                }
+            }
+        }
+        finally
+        {
+            CompanyUploadPane.IsEnabled = true;
         }
     }
 

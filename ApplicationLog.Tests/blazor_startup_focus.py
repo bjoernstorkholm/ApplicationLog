@@ -10,7 +10,7 @@ from playwright.sync_api import expect, sync_playwright
 
 
 def verify_startup(page):
-    folder = page.get_by_role("button", name="Company", exact=False)
+    folder = page.locator(".tree-pane-scroll").get_by_role("button", name="Company", exact=False)
     nested = page.get_by_role("button", name="Interview", exact=False)
     document = page.get_by_role("button", name="notes.txt", exact=False)
     for filtered in (False, True):
@@ -69,17 +69,17 @@ def verify_startup(page):
     folder.click()
     expect(folder).to_be_focused()
     expect(folder).to_have_attribute("aria-pressed", "true")
-    expect(page.get_by_role("heading", name="Document preview")).to_be_visible()
+    expect(page.get_by_role("heading", name="Upload files to Company")).to_be_visible()
 
     page.get_by_role("searchbox").fill("")
-    archive = page.get_by_role("button", name="Archive", exact=False)
+    archive = page.locator(".tree-pane-scroll").get_by_role("button", name="Archive", exact=False)
     archive.click()
     expect(archive).to_be_focused()
     expect(archive).to_have_attribute("aria-pressed", "true")
-    expect(page.get_by_role("heading", name="Document preview")).to_be_visible()
+    expect(page.get_by_role("heading", name="Upload files to Archive")).to_be_visible()
     page.reload()
     expect(archive).to_be_focused()
-    expect(page.get_by_role("heading", name="Document preview")).to_be_visible()
+    expect(page.get_by_role("heading", name="Upload files to Archive")).to_be_visible()
 
     first = archive.locator("..").get_by_role("button", name="log.txt", exact=False)
     first.click()
@@ -106,6 +106,41 @@ def verify_resize(page):
     page.set_viewport_size({"width": 1000, "height": 500})
     expect(last).to_be_in_viewport(ratio=0.95)
     expect(last).to_be_focused()
+
+
+def verify_company_upload(page, root):
+    company = page.locator(".tree-pane-scroll").get_by_role("button", name="Company", exact=False)
+    company.click()
+    chooser = page.get_by_label("Choose files for Company")
+    with page.expect_file_chooser() as picker:
+        chooser.click()
+    picker.value.set_files([
+        {"name": "new.txt", "mimeType": "text/plain", "buffer": b"First"},
+        {"name": "second.txt", "mimeType": "text/plain", "buffer": b"Second"},
+    ])
+    expect(page.get_by_role("status").filter(has_text="Added 2 of 2")).to_be_visible()
+    expect(page.get_by_role("button", name="new.txt", exact=False)).to_be_visible()
+    chooser.set_input_files({"name": "new.txt", "mimeType": "text/plain", "buffer": b"Duplicate"})
+    expect(page.get_by_role("status").filter(has_text="Could not add new.txt")).to_be_visible()
+    assert (root / "Company" / "new.txt").read_bytes() == b"First"
+
+    page.locator(".tree-pane-scroll").get_by_role("button", name="Archive", exact=False).click()
+    target = page.get_by_label("Choose files for Archive")
+    box = target.bounding_box()
+    with TemporaryDirectory() as source:
+        dropped = Path(source) / "dropped.txt"
+        dropped.write_bytes(b"Dropped")
+        session = page.context.new_cdp_session(page)
+        data = {"items": [], "files": [str(dropped)], "dragOperationsMask": 1}
+        for event in ("dragEnter", "dragOver", "drop"):
+            session.send("Input.dispatchDragEvent", {
+                "type": event, "x": box["x"] + box["width"] / 2,
+                "y": box["y"] + box["height"] / 2, "data": data
+            })
+        expect(page.get_by_role("button", name="dropped.txt", exact=False)).to_be_visible()
+        assert (root / "Archive" / "dropped.txt").read_bytes() == b"Dropped"
+        assert not (root / "Company" / "dropped.txt").exists()
+        session.detach()
 
 
 def main():
@@ -148,6 +183,7 @@ def main():
                 expect(page.get_by_role("link", name=root, exact=True)).to_be_visible()
                 verify_startup(page)
                 verify_resize(page)
+                verify_company_upload(page, Path(root))
                 browser.close()
         finally:
             app.terminate()
