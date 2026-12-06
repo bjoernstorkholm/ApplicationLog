@@ -48,6 +48,7 @@ public partial class MainWindow : Window
         _library = library;
         _sessionPath = sessionPath;
         InitializeComponent();
+        FileTree.SizeChanged += (_, _) => RevealSelectedTreeRow();
         _emptyPreview = PreviewPane.Content;
         _searchTimer.Tick += SearchTimerTick;
         RootPath.Text = library.Root;
