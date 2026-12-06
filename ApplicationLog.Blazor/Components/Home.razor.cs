@@ -153,7 +153,7 @@ public partial class Home : IAsyncDisposable
             return;
 
         ReadRoot();
-        if (!string.IsNullOrWhiteSpace(SearchText))
+        if (_searchDelay is null && !string.IsNullOrWhiteSpace(SearchText))
             ApplySearch(preserveExpansion: true);
 
         if (_state.SelectedTreePath is not null && TryDescribe(_state.SelectedTreePath) is null)

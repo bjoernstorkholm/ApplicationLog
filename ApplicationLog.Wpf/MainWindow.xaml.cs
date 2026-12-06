@@ -521,7 +521,11 @@ public partial class MainWindow : Window
                 else
                     RestoreVisibleSelection(_root, treePath);
                 if (restoreFocus && FileTree.SelectedItem is TreeViewItem selected)
+                {
+                    // The rebuilt row must be attached to the visual tree before it can take keyboard focus.
+                    FileTree.UpdateLayout();
                     selected.Focus();
+                }
 
                 scroll?.ScrollToHorizontalOffset(horizontal);
                 scroll?.ScrollToVerticalOffset(vertical);

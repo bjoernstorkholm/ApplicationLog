@@ -119,8 +119,11 @@ public sealed class WpfTreeSearchTests
         });
     }
 
-    [Fact]
-    public void ExternalChangesUpdateExpandedFolderAndKeepFileSelected()
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void ExternalChangesPreserveSelectionAndKeyboardFocus(bool selectFolder, bool focusSearch)
     {
         using TestDirectory fixture = new();
         fixture.CreateText("Company/keep.txt", "Selected");
@@ -134,7 +137,14 @@ public sealed class WpfTreeSearchTests
                 TreeView tree = Assert.IsType<TreeView>(window.FindName("FileTree"));
                 TreeViewItem folder = FindItem(Root(tree), "Company");
                 folder.IsExpanded = true;
-                FindItem(folder, "Company", "keep.txt").IsSelected = true;
+                TreeViewItem selected = selectFolder ? folder : FindItem(folder, "Company", "keep.txt");
+                selected.IsSelected = true;
+                tree.UpdateLayout();
+                TextBox search = Assert.IsType<TextBox>(window.FindName("TreeSearch"));
+                if (focusSearch)
+                    Assert.True(search.Focus());
+                else
+                    Assert.True(selected.Focus());
                 fixture.CreateText("Company/new.txt", "External change");
                 DateTime deadline = DateTime.UtcNow.AddSeconds(8);
                 while (!FindItem(Root(tree), "Company").Items.OfType<TreeViewItem>()
@@ -147,7 +157,9 @@ public sealed class WpfTreeSearchTests
 
                 folder = FindItem(Root(tree), "Company");
                 Assert.True(folder.IsExpanded);
-                Assert.Same(FindItem(folder, "Company", "keep.txt"), tree.SelectedItem);
+                selected = selectFolder ? folder : FindItem(folder, "Company", "keep.txt");
+                Assert.Same(selected, tree.SelectedItem);
+                Assert.True(focusSearch ? search.IsKeyboardFocused : selected.IsKeyboardFocused);
             }
             finally
             {

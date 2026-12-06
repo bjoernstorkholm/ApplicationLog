@@ -151,6 +151,7 @@ def verify_company_upload(page, root):
 def verify_file_events(page, root):
     search = page.get_by_role("searchbox")
     search.fill("Archive")
+    expect(page.locator('.tree-row[data-tree-path="Company"]')).to_have_count(0)
     archive = page.locator(".tree-row").filter(has_text="Archive").first
     expect(archive).to_have_attribute("aria-expanded", "false")
     archive.click()
@@ -173,6 +174,42 @@ def verify_file_events(page, root):
     expect(renamed_row).to_have_count(0)
     expect(keep).to_have_attribute("aria-pressed", "true")
     expect(search).to_have_value("Archive")
+
+
+def verify_folder_focus_after_reorder(page, root):
+    search = page.get_by_role("searchbox")
+    search.fill("")
+    company = page.locator('.tree-row[data-tree-path="Company"]')
+    expect(company).to_be_visible()
+    page.get_by_role("radio", name="Date modified").check()
+    page.get_by_role("radio", name="Ascending").click()
+
+    marker = root / "Company" / "date-sort.txt"
+    marker.touch()
+    reference = root / "Archive" / "reference.txt"
+    reference.touch()
+    os.utime(reference, (2_000_000_000, 2_000_000_000))
+
+    def move_company(timestamp, first, second):
+        marker.write_text(str(timestamp), encoding="utf-8")
+        os.utime(marker, (timestamp, timestamp))
+        page.wait_for_function(
+            """([first, second]) => {
+                const paths = [...document.querySelectorAll('ul.tree > li > .tree-row')]
+                    .map(row => row.dataset.treePath);
+                return paths.includes(first) && paths.indexOf(first) < paths.indexOf(second);
+            }""", arg=[first, second])
+
+    move_company(1_990_000_000, "Company", "Archive")
+    company.click()
+    expect(company).to_have_attribute("aria-pressed", "true")
+    move_company(2_010_000_000, "Archive", "Company")
+    expect(company).to_be_focused()
+    expect(company).to_have_attribute("aria-pressed", "true")
+    search.focus()
+    move_company(1_990_000_000, "Company", "Archive")
+    expect(search).to_be_focused()
+    expect(company).to_have_attribute("aria-pressed", "true")
 
 
 def main():
@@ -217,6 +254,7 @@ def main():
                 verify_resize(page)
                 verify_company_upload(page, Path(root))
                 verify_file_events(page, Path(root))
+                verify_folder_focus_after_reorder(page, Path(root))
                 browser.close()
         finally:
             app.terminate()
