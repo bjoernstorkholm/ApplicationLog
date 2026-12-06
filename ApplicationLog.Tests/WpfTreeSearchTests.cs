@@ -98,7 +98,7 @@ public sealed class WpfTreeSearchTests
                 folder.IsExpanded = true;
                 folder.IsSelected = true;
 
-                Task upload = window.UploadFiles([path]);
+                Task upload = window.Dispatcher.InvokeAsync(() => window.UploadFiles([path])).Task.Unwrap();
                 DateTime deadline = DateTime.UtcNow.AddSeconds(5);
                 while (!upload.IsCompleted)
                 {
