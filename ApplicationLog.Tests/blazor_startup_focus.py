@@ -69,6 +69,18 @@ def verify_startup(page):
     expect(page.get_by_role("heading", name="Document preview")).to_be_visible()
 
 
+def verify_resize(page):
+    # Shrink the viewport with a selected row below the new fold.
+    page.get_by_role("searchbox").fill("")
+    page.set_viewport_size({"width": 1000, "height": 1000})
+    last = page.get_by_role("button", name="zz-last.txt", exact=False)
+    last.click()
+    expect(last).to_have_attribute("aria-pressed", "true")
+    page.set_viewport_size({"width": 1000, "height": 500})
+    expect(last).to_be_in_viewport(ratio=0.95)
+    expect(last).to_be_focused()
+
+
 def main():
     repo = Path(__file__).resolve().parents[1]
     url = "http://localhost:5176"
@@ -77,6 +89,9 @@ def main():
         nested.mkdir(parents=True)
         archive = Path(root) / "Archive"
         archive.mkdir()
+        for index in range(50):
+            (Path(root) / f"row-{index}.txt").touch()
+        (Path(root) / "zz-last.txt").touch()
         (archive / "log.txt").write_text("First", encoding="utf-8")
         (archive / "another.txt").write_text("Second", encoding="utf-8")
         (nested / "notes.txt").write_text("Fixture", encoding="utf-8")
@@ -105,6 +120,7 @@ def main():
                 page.goto(url)
                 expect(page.get_by_role("link", name=root, exact=True)).to_be_visible()
                 verify_startup(page)
+                verify_resize(page)
                 browser.close()
         finally:
             app.terminate()
