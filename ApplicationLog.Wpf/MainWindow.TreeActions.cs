@@ -23,6 +23,9 @@ public partial class MainWindow
     private ContextMenu CreateTreeMenu(bool canDelete)
     {
         ContextMenu menu = new() { Style = (Style)FindResource("TreeActionMenu") };
+        Entry? targetEntry = null;
+        // WPF can release the placement target as the menu closes, before routing the click.
+        menu.Opened += (_, _) => targetEntry = (menu.PlacementTarget as TreeViewItem)?.Tag as Entry;
         AddCommand("New file…", entry => CreateTreeEntry(entry, false));
         AddCommand("New folder…", entry => CreateTreeEntry(entry, true));
         AddCommand("Add files…", ImportTreeFiles);
@@ -34,7 +37,7 @@ public partial class MainWindow
             MenuItem item = new() { Header = label, Style = (Style)FindResource("TreeActionItem") };
             item.Click += async (_, _) =>
             {
-                if (menu.PlacementTarget is not TreeViewItem { Tag: Entry target })
+                if (targetEntry is not Entry target)
                     return;
 
                 try
