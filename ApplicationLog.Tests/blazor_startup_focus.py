@@ -208,14 +208,37 @@ def verify_folder_focus_after_reorder(page, root):
     move_company(1_990_000_000, "Company", "Archive")
     company.click()
     expect(company).to_have_attribute("aria-pressed", "true")
+    tree = page.locator(".tree-pane-scroll")
+    tree.evaluate("element => element.scrollTop = 320")
+    offset = tree.evaluate("element => element.scrollTop")
+    assert offset > 0
+
+    def expect_position():
+        # Allow post-render callbacks and browser layout to finish.
+        page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+        current = tree.evaluate("element => element.scrollTop")
+        assert current == offset, f"Tree scrolled from {offset} to {current}"
+        expect(company).to_have_attribute("aria-pressed", "true")
+
     move_company(2_010_000_000, "Archive", "Company")
     expect(company).to_be_focused()
-    expect(company).to_be_in_viewport(ratio=0.95)
-    expect(company).to_have_attribute("aria-pressed", "true")
+    expect_position()
+    added = root / "Company" / "external.txt"
+    added.write_text("external", encoding="utf-8")
+    row = company.locator("..").get_by_role("button", name="external.txt")
+    expect(row).to_have_count(1)
+    expect_position()
+    renamed = added.rename(added.with_name("renamed-external.txt"))
+    renamed_row = company.locator("..").get_by_role("button", name="renamed-external.txt")
+    expect(renamed_row).to_have_count(1)
+    expect_position()
+    renamed.unlink()
+    expect(renamed_row).to_have_count(0)
+    expect_position()
     search.focus()
     move_company(1_990_000_000, "Company", "Archive")
     expect(search).to_be_focused()
-    expect(company).to_have_attribute("aria-pressed", "true")
+    expect_position()
 
 
 def verify_tree_actions(page, root):

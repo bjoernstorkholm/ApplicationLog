@@ -9,27 +9,40 @@ namespace ApplicationLog.Wpf;
 
 public partial class MainWindow
 {
+    private ContextMenu? _rootMenu;
+    private ContextMenu? _entryMenu;
+
     private ContextMenu TreeMenu(Entry entry)
     {
-        ContextMenu menu = new();
-        menu.Opened += (_, _) =>
-        {
-            menu.Items.Clear();
-            AddCommand("New file…", () => CreateTreeEntry(entry, false));
-            AddCommand("New folder…", () => CreateTreeEntry(entry, true));
-            AddCommand("Add files…", () => ImportTreeFiles(entry));
-            if (entry.Path != ".")
-                AddCommand("Delete…", () => DeleteTreeEntry(entry));
-        };
+        if (entry.Path == ".")
+            return _rootMenu ??= CreateTreeMenu(canDelete: false);
 
-        void AddCommand(string label, Func<Task> command)
+        return _entryMenu ??= CreateTreeMenu(canDelete: true);
+    }
+
+    private ContextMenu CreateTreeMenu(bool canDelete)
+    {
+        ContextMenu menu = new() { Style = (Style)FindResource("TreeActionMenu") };
+        Entry? targetEntry = null;
+        // WPF can release the placement target as the menu closes, before routing the click.
+        menu.Opened += (_, _) => targetEntry = (menu.PlacementTarget as TreeViewItem)?.Tag as Entry;
+        AddCommand("New file…", entry => CreateTreeEntry(entry, false));
+        AddCommand("New folder…", entry => CreateTreeEntry(entry, true));
+        AddCommand("Add files…", ImportTreeFiles);
+        if (canDelete)
+            AddCommand("Delete…", DeleteTreeEntry).Tag = "delete";
+
+        MenuItem AddCommand(string label, Func<Entry, Task> command)
         {
-            MenuItem item = new() { Header = label };
+            MenuItem item = new() { Header = label, Style = (Style)FindResource("TreeActionItem") };
             item.Click += async (_, _) =>
             {
+                if (targetEntry is not Entry target)
+                    return;
+
                 try
                 {
-                    await command();
+                    await command(target);
                 }
                 catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
                 {
@@ -39,6 +52,8 @@ public partial class MainWindow
                 RefreshWatchedTree();
             };
             menu.Items.Add(item);
+
+            return item;
         }
 
         return menu;

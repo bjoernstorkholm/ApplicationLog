@@ -7,7 +7,7 @@
     <label class="tree-import">Add files…<InputFile multiple OnChange="Import" aria-label="Add files" /></label>
     @if (_target is { Path: not "." })
     {
-        <button @onclick="Delete">Delete…</button>
+        <button class="delete-entry" @onclick="Delete">Delete…</button>
     }
     <form method="dialog"><button>Cancel</button></form>
 </dialog>

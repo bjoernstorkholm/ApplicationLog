@@ -165,6 +165,9 @@ public sealed class WpfTreeSearchTests
     {
         using TestDirectory fixture = new();
         fixture.CreateText("Company/keep.txt", "Selected");
+        for (int index = 0; index < 60; index++)
+            fixture.CreateText($"row-{index:D2}.txt", "");
+
         RunOnStaThread(() =>
         {
             MainWindow window = new(new Library(fixture.Path), sessionPath: null);
@@ -183,6 +186,13 @@ public sealed class WpfTreeSearchTests
                     Assert.True(search.Focus());
                 else
                     Assert.True(selected.Focus());
+                window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                ScrollViewer scroll = Assert.IsType<ScrollViewer>(MainWindow.FindScrollViewer(tree));
+                scroll.ScrollToVerticalOffset(scroll.ScrollableHeight / 2);
+                window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                double offset = scroll.VerticalOffset;
+                Assert.True(offset > 0);
+
                 fixture.CreateText("Company/new.txt", "External change");
                 DateTime deadline = DateTime.UtcNow.AddSeconds(8);
                 while (!FindItem(Root(tree), "Company").Items.OfType<TreeViewItem>()
@@ -196,6 +206,7 @@ public sealed class WpfTreeSearchTests
                 folder = FindItem(Root(tree), "Company");
                 Assert.True(folder.IsExpanded);
                 selected = selectFolder ? folder : FindItem(folder, "Company", "keep.txt");
+                Assert.Equal(offset, scroll.VerticalOffset);
                 Assert.Same(selected, tree.SelectedItem);
                 Assert.True(focusSearch ? search.IsKeyboardFocused : selected.IsKeyboardFocused);
             }
