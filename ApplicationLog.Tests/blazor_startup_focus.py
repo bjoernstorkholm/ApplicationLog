@@ -30,6 +30,10 @@ def verify_startup(page):
         expect(document).to_have_attribute("aria-pressed", "true")
         expect(nested).to_have_attribute("aria-expanded", "true")
         expect(page.get_by_role("heading", name="notes.txt")).to_be_visible()
+        document.press("ArrowUp")
+        expect(nested).to_be_focused()
+        nested.press("ArrowRight")
+        expect(document).to_be_focused()
 
     # Reopen an older session saved before filtered expansion was recorded.
     page.wait_for_function(

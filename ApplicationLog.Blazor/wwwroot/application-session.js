@@ -62,11 +62,6 @@ function navigateTree(event, tree, dotnet) {
     }
 
     event.preventDefault();
-    if (selected) {
-        revealSelectedTreeRow(tree, true);
-        return;
-    }
-
     const expanded = row.getAttribute("aria-expanded");
     if ((event.key === "ArrowRight" && expanded === "false") ||
         (event.key === "ArrowLeft" && expanded === "true")) {
