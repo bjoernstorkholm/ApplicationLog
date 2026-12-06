@@ -18,6 +18,9 @@ public partial class TreeNode
     [Parameter] public EventCallback<FileEntry> OnSelect { get; set; }
     [Parameter] public EventCallback<FileEntry> OnToggle { get; set; }
 
+    [Parameter] public int FileRevision { get; set; }
+
+    private int _loadedRevision;
     private FileEntry[] _children = [];
     private bool _expanded;
     private bool _loadedSortByDate;
@@ -37,12 +40,13 @@ public partial class TreeNode
     protected override void OnParametersSet()
     {
         bool expanded = Entry.IsFolder && ExpandedFolders.Contains(Entry.RelativePath);
-        bool loadChildren = expanded && (!_expanded || _loadedSortByDate != SortByDate ||
+        bool loadChildren = expanded && (!_expanded || _loadedRevision != FileRevision || _loadedSortByDate != SortByDate ||
             _loadedSortDescending != SortDescending || !ReferenceEquals(_loadedSearchPaths, SearchPaths));
         _expanded = expanded;
         if (!loadChildren)
             return;
 
+        _loadedRevision = FileRevision;
         _loadedSortByDate = SortByDate;
         _loadedSortDescending = SortDescending;
         _loadedSearchPaths = SearchPaths;

@@ -34,6 +34,8 @@ public partial class MainWindow : Window
     private bool _syncingSortDirection;
     private TreeViewItem? _root;
     private Entry? _selected;
+    private FolderWatcher? _folderWatcher;
+    private bool _closed;
     private bool _updatingTree;
     private Point? _pathClickStart;
     private int _treeZoom = DefaultZoom;
@@ -60,6 +62,7 @@ public partial class MainWindow : Window
         UpdateSortDirectionControls();
         SetTreeZoom(session.TreeZoom ?? DefaultZoom);
         _previewZoom = Math.Clamp(session.PreviewZoom ?? DefaultZoom, MinimumZoom, MaximumZoom);
+        StartWatching();
         RefreshTree();
         RestoreSession(session);
         TreeSearch.Text = session.SearchText ?? "";
@@ -296,6 +299,7 @@ public partial class MainWindow : Window
         if (!SaveDraft())
             return;
 
+        StartWatching();
         RefreshTree();
         if (TreeSearch.Text.Trim().Length > 0)
             ScheduleSearch();
@@ -423,9 +427,51 @@ public partial class MainWindow : Window
         }
     }
 
-    private void RefreshTree()
+    private void StartWatching() =>
+        _folderWatcher ??= FolderWatcher.TryStart(_library.Root, () => Dispatcher.InvokeAsync(RefreshWatchedTree));
+
+    private async void RefreshWatchedTree()
+    {
+        if (_closed)
+            return;
+
+        string query = TreeSearch.Text.Trim();
+        if (query.Length > 0)
+        {
+            int version = ++_searchVersion;
+            try
+            {
+                HashSet<string> matches = await Task.Run(() => _library.SearchTree(query));
+                if (version != _searchVersion || _closed)
+                    return;
+
+                if (_searchPaths is null)
+                    ApplySearchResult(matches);
+                else
+                    _searchPaths = matches;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (version != _searchVersion || _closed)
+                    return;
+
+                SearchMessage.Text = "The folder search could not be completed.";
+                SearchMessage.Visibility = Visibility.Visible;
+            }
+        }
+
+        RefreshTree(preserveView: true);
+    }
+
+    private void RefreshTree(bool preserveView = false)
     {
         string? treePath = SelectedTreePath;
+        HashSet<string>? expanded = preserveView && _root is not null
+            ? ExpandedFolders(_root).ToHashSet(StringComparer.OrdinalIgnoreCase) : null;
+        bool restoreFocus = preserveView && FileTree.IsKeyboardFocusWithin;
+        ScrollViewer? scroll = preserveView ? FindScrollViewer(FileTree) : null;
+        double vertical = scroll?.VerticalOffset ?? 0;
+        double horizontal = scroll?.HorizontalOffset ?? 0;
         _updatingTree = true;
         try
         {
@@ -442,14 +488,18 @@ public partial class MainWindow : Window
                 TreeViewItem rootItem = CreateItem(root);
                 _root = rootItem;
                 FileTree.Items.Add(rootItem);
-                rootItem.IsExpanded = true;
-                LoadChildren(rootItem, root);
+                rootItem.IsExpanded = expanded?.Contains(".") ?? true;
+                if (rootItem.IsExpanded)
+                    LoadChildren(rootItem, root);
+                if (expanded is not null)
+                    RestoreExpandedFolders(rootItem, expanded);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
                 FolderMessage.Text = "The applications folder could not be opened. Check the configured folder path.";
                 FolderMessage.Visibility = Visibility.Visible;
-                ClearPreview();
+                if (!preserveView)
+                    ClearPreview();
 
                 return;
             }
@@ -462,6 +512,20 @@ public partial class MainWindow : Window
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
                 FolderCount.Text = "Folder count unavailable";
+            }
+
+            if (preserveView)
+            {
+                if (treePath == ".")
+                    _root.IsSelected = true;
+                else
+                    RestoreVisibleSelection(_root, treePath);
+                if (restoreFocus && FileTree.SelectedItem is TreeViewItem selected)
+                    selected.Focus();
+
+                scroll?.ScrollToHorizontalOffset(horizontal);
+                scroll?.ScrollToVerticalOffset(vertical);
+                return;
             }
 
             if (treePath is not null)
@@ -1026,6 +1090,8 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        _closed = true;
+        _folderWatcher?.Dispose();
         _searchVersion++;
         _searchTimer.Stop();
         ReleasePreview();
