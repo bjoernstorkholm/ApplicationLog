@@ -1,6 +1,16 @@
 namespace Applications;
 
-public sealed record Entry(string Path, string Name, bool Folder, DateTime Modified);
+public sealed record Entry(string Path, string Name, bool Folder, DateTime Modified)
+{
+    internal string TargetFolder => Folder ? Path : ParentPath();
+
+    private string ParentPath()
+    {
+        string? parent = System.IO.Path.GetDirectoryName(Path);
+
+        return string.IsNullOrEmpty(parent) ? "." : parent;
+    }
+}
 
 public enum TreeSortOrder
 {
@@ -69,18 +79,53 @@ public sealed class Library(string root)
     public FileStream Open(string path) =>
         new(Resolve(path), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
 
-    public async Task AddCompanyFileAsync(string company, string name, Stream content)
+    public Task AddCompanyFileAsync(string company, string name, Stream content)
     {
         if (company is "" or "." or ".." || company.IndexOfAny(['/', '\\', ':']) >= 0)
             throw new ArgumentException("Select a company folder.");
 
+        return AddFileAsync(company, name, content);
+    }
+
+    private string ChildPath(string folder, string name)
+    {
         if (string.IsNullOrWhiteSpace(name) || name is "." or ".." ||
             name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name.IndexOfAny(['/', '\\', ':']) >= 0 ||
             name.EndsWith('.') || name.EndsWith(' '))
-            throw new ArgumentException("Invalid file name.");
+            throw new ArgumentException("Enter a single file or folder name.");
 
-        string directory = Resolve(company);
-        string destination = Path.Combine(directory, name);
+        string directory = Resolve(folder);
+        if (!Directory.Exists(directory))
+            throw new DirectoryNotFoundException();
+
+        return Path.Combine(directory, name);
+    }
+
+    internal void CreateFolder(string folder, string name)
+    {
+        string destination = ChildPath(folder, name);
+        if (Path.Exists(destination))
+            throw new IOException("An entry with that name already exists.");
+
+        Directory.CreateDirectory(destination);
+    }
+
+    internal void DeleteEntry(string path, bool folder)
+    {
+        string target = Resolve(path);
+        if (Path.GetRelativePath(Root, target) == ".")
+            throw new ArgumentException("The working folder cannot be deleted.");
+
+        if (folder)
+            Directory.Delete(target, recursive: true);
+        else
+            File.Delete(target);
+    }
+
+    internal async Task AddFileAsync(string folder, string name, Stream content)
+    {
+        string destination = ChildPath(folder, name);
+        string directory = Path.GetDirectoryName(destination)!;
         string staging = Path.Combine(directory, $".{Guid.NewGuid():N}.tmp");
         FileStream pending = new(staging, FileMode.CreateNew, FileAccess.Write, FileShare.None);
         try

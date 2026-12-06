@@ -1,0 +1,97 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using Applications;
+using Microsoft.VisualBasic;
+using Microsoft.Win32;
+
+namespace ApplicationLog.Wpf;
+
+public partial class MainWindow
+{
+    private ContextMenu TreeMenu(Entry entry)
+    {
+        ContextMenu menu = new();
+        menu.Opened += (_, _) =>
+        {
+            menu.Items.Clear();
+            AddCommand("New file…", () => CreateTreeEntry(entry, false));
+            AddCommand("New folder…", () => CreateTreeEntry(entry, true));
+            AddCommand("Add files…", () => ImportTreeFiles(entry));
+            if (entry.Path != ".")
+                AddCommand("Delete…", () => DeleteTreeEntry(entry));
+        };
+
+        void AddCommand(string label, Func<Task> command)
+        {
+            MenuItem item = new() { Header = label };
+            item.Click += async (_, _) =>
+            {
+                try
+                {
+                    await command();
+                }
+                catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
+                {
+                    MessageBox.Show(this, ex.Message, "File tree", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
+
+                RefreshWatchedTree();
+            };
+            menu.Items.Add(item);
+        }
+
+        return menu;
+    }
+
+    private async Task CreateTreeEntry(Entry entry, bool folder)
+    {
+        string name = Interaction.InputBox(folder ? "New folder name" : "New file name", $"Add to {entry.TargetFolder}");
+        if (string.IsNullOrEmpty(name))
+            return;
+
+        if (folder)
+            _library.CreateFolder(entry.TargetFolder, name);
+        else
+            await _library.AddFileAsync(entry.TargetFolder, name, Stream.Null);
+    }
+
+    private async Task ImportTreeFiles(Entry entry)
+    {
+        OpenFileDialog picker = new() { Multiselect = true, Title = $"Add files to {entry.TargetFolder}" };
+        if (picker.ShowDialog(this) != true)
+            return;
+
+        List<string> failed = [];
+        foreach (string path in picker.FileNames)
+        {
+            try
+            {
+                await using FileStream source = File.OpenRead(path);
+                await _library.AddFileAsync(entry.TargetFolder, Path.GetFileName(path), source);
+            }
+            catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
+            {
+                failed.Add(Path.GetFileName(path));
+            }
+        }
+
+        if (failed.Count > 0)
+            throw new IOException($"Could not add {string.Join(", ", failed)}. Check the names and whether the files already exist.");
+    }
+
+    private Task DeleteTreeEntry(Entry entry)
+    {
+        string message = entry.Folder ? $"Delete folder {entry.Path} and all its contents?" : $"Delete file {entry.Path}?";
+        if (MessageBox.Show(this, message, "Confirm deletion", MessageBoxButton.YesNo, MessageBoxImage.Warning,
+            MessageBoxResult.No) == MessageBoxResult.Yes && SaveDraft())
+        {
+            _library.DeleteEntry(entry.Path, entry.Folder);
+            if (_selected is not null && (_selected.Path == entry.Path ||
+                _selected.Path.StartsWith(entry.Path + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
+                ClearPreview();
+        }
+
+        return Task.CompletedTask;
+    }
+}

@@ -174,6 +174,18 @@ public partial class Home : IAsyncDisposable
         StateHasChanged();
     }
 
+    private void TreeEdited()
+    {
+        if (_selected is not null && TryDescribe(_selected.RelativePath) is null)
+        {
+            _selected = null;
+            _state.PreviewPath = null;
+            _savePending = true;
+        }
+
+        RefreshWatchedTree();
+    }
+
     private void Refresh()
     {
         StartWatching();

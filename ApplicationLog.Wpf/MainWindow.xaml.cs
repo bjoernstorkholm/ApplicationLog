@@ -574,7 +574,7 @@ public partial class MainWindow : Window
         {
             FontWeight = entry.Folder ? FontWeights.SemiBold : FontWeights.Normal
         });
-        TreeViewItem item = new TreeViewItem { Header = label, Tag = entry };
+        TreeViewItem item = new TreeViewItem { Header = label, Tag = entry, ContextMenu = TreeMenu(entry) };
         if (entry.Folder)
         {
             item.Items.Add(_unloaded);
