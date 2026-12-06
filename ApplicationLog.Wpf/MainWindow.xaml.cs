@@ -208,11 +208,10 @@ public partial class MainWindow : Window
             .ThenByDescending(item => ((Entry)item.Tag).Path.Count(character => character == Path.DirectorySeparatorChar))
             .FirstOrDefault() ?? _root;
 
-        bool alreadySelected = folder.IsSelected;
         folder.IsSelected = true;
         if (folder.IsSelected)
             folder.Focus();
-        if (alreadySelected && folder.Tag is Entry startupEntry && IsTopFolder(startupEntry) && SaveDraft())
+        if (folder.IsSelected && folder.Tag is Entry startupEntry && IsTopFolder(startupEntry) && SaveDraft())
             SelectFirstChild(folder);
         RevealSelectedTreeRow();
     }
@@ -506,10 +505,9 @@ public partial class MainWindow : Window
 
                 if (IsTopFolder(entry) && !ReferenceEquals(item, _root))
                 {
+                    item.IsSelected = true;
                     if (item.IsSelected && SaveDraft())
                         SelectFirstChild(item);
-                    else
-                        item.IsSelected = true;
 
                     return;
                 }
@@ -699,7 +697,7 @@ public partial class MainWindow : Window
         if (SaveDraft())
         {
             if (entry.Folder)
-                SelectFirstChild(item);
+                ClearPreview();
             else
                 ShowPreview(entry);
 

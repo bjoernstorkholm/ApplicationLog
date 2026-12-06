@@ -73,6 +73,16 @@ def verify_startup(page):
             return state.selectedTreePath?.endsWith('log.txt') && state.previewPath === state.selectedTreePath;
         })"""
     )
+    first.press("ArrowLeft")
+    expect(archive).to_be_focused()
+    expect(archive).to_have_attribute("aria-pressed", "true")
+    archive.press("ArrowLeft")
+    expect(archive).to_have_attribute("aria-expanded", "false")
+    archive.press("ArrowRight")
+    expect(archive).to_have_attribute("aria-expanded", "true")
+    archive.press("ArrowRight")
+    expect(first).to_be_focused()
+    expect(first).to_have_attribute("aria-pressed", "true")
     page.reload()
     expect(first).to_be_focused()
     expect(first).to_have_attribute("aria-pressed", "true")
