@@ -213,7 +213,7 @@ public partial class MainWindow : Window
         if (folder.IsSelected)
             folder.Focus();
         if (alreadySelected && folder.Tag is Entry startupEntry && IsTopFolder(startupEntry) && SaveDraft())
-            SelectFirstChild(folder);
+            SelectTopFolder(folder);
         RevealSelectedTreeRow();
     }
 
@@ -507,7 +507,7 @@ public partial class MainWindow : Window
                 if (IsTopFolder(entry) && !ReferenceEquals(item, _root))
                 {
                     if (item.IsSelected && SaveDraft())
-                        SelectFirstChild(item);
+                        SelectTopFolder(item);
                     else
                         item.IsSelected = true;
 
@@ -699,7 +699,7 @@ public partial class MainWindow : Window
         if (SaveDraft())
         {
             if (entry.Folder)
-                SelectFirstChild(item);
+                SelectTopFolder(item);
             else
                 ShowPreview(entry);
 
@@ -720,28 +720,11 @@ public partial class MainWindow : Window
         }
     }
 
-    private void SelectFirstChild(TreeViewItem folder)
+    private void SelectTopFolder(TreeViewItem folder)
     {
         folder.IsExpanded = true;
-        TreeViewItem? first = folder.Items.OfType<TreeViewItem>().FirstOrDefault(child => child.Tag is Entry);
-        if (first?.Tag is not Entry entry)
-        {
-            ClearPreview();
-            return;
-        }
-
-        _updatingTree = true;
-        try
-        {
-            first.IsSelected = true;
-            first.Focus();
-        }
-        finally
-        {
-            _updatingTree = false;
-        }
-
-        ShowPreview(entry);
+        folder.Focus();
+        ClearPreview();
         RevealSelectedTreeRow();
     }
 
