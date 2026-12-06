@@ -275,7 +275,7 @@ public partial class MainWindow : Window
             viewer.ScrollToVerticalOffset(y);
     }
 
-    private static ScrollViewer? FindScrollViewer(DependencyObject parent)
+    internal static ScrollViewer? FindScrollViewer(DependencyObject parent)
     {
         if (parent is ScrollViewer viewer)
             return viewer;

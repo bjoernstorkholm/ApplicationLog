@@ -187,10 +187,7 @@ public sealed class WpfTreeSearchTests
                 else
                     Assert.True(selected.Focus());
                 window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
-                DependencyObject ancestor = folder;
-                while (ancestor is not ScrollViewer)
-                    ancestor = System.Windows.Media.VisualTreeHelper.GetParent(ancestor);
-                ScrollViewer scroll = (ScrollViewer)ancestor;
+                ScrollViewer scroll = Assert.IsType<ScrollViewer>(MainWindow.FindScrollViewer(tree));
                 scroll.ScrollToVerticalOffset(scroll.ScrollableHeight / 2);
                 window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
                 double offset = scroll.VerticalOffset;
