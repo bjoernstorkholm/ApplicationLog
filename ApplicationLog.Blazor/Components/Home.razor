@@ -78,7 +78,7 @@
                     @foreach (FileEntry entry in visibleEntries)
                     {
                         <TreeNode @key="entry.RelativePath" Entry="entry" SelectedPath="@_state.SelectedTreePath"
-                                  ExpandedFolders="VisibleExpandedFolders" SortByDate="_state.SortByDate"
+                                  FileRevision="_fileRevision" ExpandedFolders="VisibleExpandedFolders" SortByDate="_state.SortByDate"
                                   SortDescending="_state.SortDescending" SearchPaths="_searchPaths"
                                   OnSelect="Select" OnToggle="ToggleFolder" />
                     }
@@ -119,6 +119,11 @@
             <p class="message error" role="status">@_openError</p>
         }
         <div class="preview-scroll" tabindex="0" aria-label="Preview contents" @ref="_preview">
+            @{ FileEntry? company = _entries.FirstOrDefault(entry => entry.IsFolder && entry.RelativePath == _state.SelectedTreePath); }
+            @if (company is not null)
+            {
+                <CompanyUpload @key="company.RelativePath" Company="@company.RelativePath" Uploaded="Refresh" />
+            }
             @if (_selected is { } document)
             {
                 string? type = ApplicationFiles.PreviewType(document.RelativePath);
@@ -163,7 +168,7 @@
                     </div>
                 }
             }
-            else
+            else if (company is null)
             {
                 <div class="empty">
                     <h2>Document preview</h2>

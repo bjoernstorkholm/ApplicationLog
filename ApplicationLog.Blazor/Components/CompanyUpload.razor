@@ -1,0 +1,11 @@
+@using Microsoft.AspNetCore.Components.Forms
+
+<div class="empty">
+    <h2>Upload files to @Company</h2>
+    <label class="company-file-drop">
+        <span>Drop files here or</span>
+        <span class="action primary upload-choice">Choose files…</span>
+        <InputFile multiple disabled="@_busy" OnChange="Upload" aria-label="@($"Choose files for {Company}")" />
+    </label>
+    <p role="status">@_status</p>
+</div>

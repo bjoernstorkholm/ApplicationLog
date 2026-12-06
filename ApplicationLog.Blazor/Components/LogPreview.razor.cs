@@ -20,7 +20,7 @@ public partial class LogPreview : IDisposable
     {
         try
         {
-            _original = Files.TextLibrary.ReadText(RelativePath);
+            _original = Files.Library.ReadText(RelativePath);
             if (_original is null)
             {
                 _status = "This log is too large or uses an unsupported text encoding.";
@@ -49,7 +49,7 @@ public partial class LogPreview : IDisposable
 
         try
         {
-            TextDocument? saved = Files.TextLibrary.SaveText(RelativePath, _original, _draft);
+            TextDocument? saved = Files.Library.SaveText(RelativePath, _original, _draft);
             if (saved is null)
             {
                 _conflict = true;

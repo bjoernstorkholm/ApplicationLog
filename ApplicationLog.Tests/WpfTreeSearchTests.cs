@@ -65,8 +65,89 @@ public sealed class WpfTreeSearchTests
                 TextBlock document = Assert.IsType<TextBlock>(window.FindName("DocumentName"));
                 bool expectPreview = savedFileVisible || !topLevel;
                 Assert.Equal(expectPreview, document.IsVisible);
+                Border uploadPane = Assert.IsType<Border>(window.FindName("CompanyUploadPane"));
+                Assert.Equal(topLevel && !savedFileVisible, uploadPane.IsVisible);
                 if (expectPreview)
                     Assert.Equal("old.txt", document.Text);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
+    public void ImportingFilesUpdatesTheSelectedCompanyAndItsTree()
+    {
+        using TestDirectory fixture = new();
+        using TestDirectory source = new();
+        string company = fixture.CreateFolder("Company");
+        string other = fixture.CreateFolder("Other");
+        string path = source.CreateText("offer.txt", "Example offer");
+
+        RunOnStaThread(() =>
+        {
+            MainWindow window = new(new Library(fixture.Path), sessionPath: null);
+            try
+            {
+                window.Show();
+                window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                TreeView tree = Assert.IsType<TreeView>(window.FindName("FileTree"));
+                TreeViewItem folder = FindItem(Root(tree), "Company");
+                folder.IsExpanded = true;
+                folder.IsSelected = true;
+
+                Task upload = window.Dispatcher.InvokeAsync(() => window.UploadFiles([path])).Task.Unwrap();
+                DateTime deadline = DateTime.UtcNow.AddSeconds(5);
+                while (!upload.IsCompleted)
+                {
+                    Assert.True(DateTime.UtcNow < deadline, "The file import did not finish.");
+                    window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                }
+
+                upload.GetAwaiter().GetResult();
+                Assert.Same(folder, tree.SelectedItem);
+                Assert.Equal("offer.txt", Assert.IsType<Entry>(FindItem(folder, "Company", "offer.txt").Tag).Name);
+                Assert.Equal("Example offer", File.ReadAllText(Path.Combine(company, "offer.txt")));
+                Assert.Empty(Directory.GetFiles(other));
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
+    public void ExternalChangesUpdateExpandedFolderAndKeepFileSelected()
+    {
+        using TestDirectory fixture = new();
+        fixture.CreateText("Company/keep.txt", "Selected");
+        RunOnStaThread(() =>
+        {
+            MainWindow window = new(new Library(fixture.Path), sessionPath: null);
+            try
+            {
+                window.Show();
+                window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                TreeView tree = Assert.IsType<TreeView>(window.FindName("FileTree"));
+                TreeViewItem folder = FindItem(Root(tree), "Company");
+                folder.IsExpanded = true;
+                FindItem(folder, "Company", "keep.txt").IsSelected = true;
+                fixture.CreateText("Company/new.txt", "External change");
+                DateTime deadline = DateTime.UtcNow.AddSeconds(8);
+                while (!FindItem(Root(tree), "Company").Items.OfType<TreeViewItem>()
+                    .Any(item => item.Tag is Entry { Name: "new.txt" }))
+                {
+                    Assert.True(DateTime.UtcNow < deadline, "The new file did not appear in the expanded folder.");
+                    Thread.Sleep(20);
+                    window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                }
+
+                folder = FindItem(Root(tree), "Company");
+                Assert.True(folder.IsExpanded);
+                Assert.Same(FindItem(folder, "Company", "keep.txt"), tree.SelectedItem);
             }
             finally
             {

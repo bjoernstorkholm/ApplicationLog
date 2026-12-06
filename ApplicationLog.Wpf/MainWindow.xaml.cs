@@ -34,6 +34,8 @@ public partial class MainWindow : Window
     private bool _syncingSortDirection;
     private TreeViewItem? _root;
     private Entry? _selected;
+    private FolderWatcher? _folderWatcher;
+    private bool _closed;
     private bool _updatingTree;
     private Point? _pathClickStart;
     private int _treeZoom = DefaultZoom;
@@ -60,6 +62,7 @@ public partial class MainWindow : Window
         UpdateSortDirectionControls();
         SetTreeZoom(session.TreeZoom ?? DefaultZoom);
         _previewZoom = Math.Clamp(session.PreviewZoom ?? DefaultZoom, MinimumZoom, MaximumZoom);
+        StartWatching();
         RefreshTree();
         RestoreSession(session);
         TreeSearch.Text = session.SearchText ?? "";
@@ -296,6 +299,7 @@ public partial class MainWindow : Window
         if (!SaveDraft())
             return;
 
+        StartWatching();
         RefreshTree();
         if (TreeSearch.Text.Trim().Length > 0)
             ScheduleSearch();
@@ -423,9 +427,51 @@ public partial class MainWindow : Window
         }
     }
 
-    private void RefreshTree()
+    private void StartWatching() =>
+        _folderWatcher ??= FolderWatcher.TryStart(_library.Root, () => Dispatcher.InvokeAsync(RefreshWatchedTree));
+
+    private async void RefreshWatchedTree()
+    {
+        if (_closed)
+            return;
+
+        string query = TreeSearch.Text.Trim();
+        if (query.Length > 0)
+        {
+            int version = ++_searchVersion;
+            try
+            {
+                HashSet<string> matches = await Task.Run(() => _library.SearchTree(query));
+                if (version != _searchVersion || _closed)
+                    return;
+
+                if (_searchPaths is null)
+                    ApplySearchResult(matches);
+                else
+                    _searchPaths = matches;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (version != _searchVersion || _closed)
+                    return;
+
+                SearchMessage.Text = "The folder search could not be completed.";
+                SearchMessage.Visibility = Visibility.Visible;
+            }
+        }
+
+        RefreshTree(preserveView: true);
+    }
+
+    private void RefreshTree(bool preserveView = false)
     {
         string? treePath = SelectedTreePath;
+        HashSet<string>? expanded = preserveView && _root is not null
+            ? ExpandedFolders(_root).ToHashSet(StringComparer.OrdinalIgnoreCase) : null;
+        bool restoreFocus = preserveView && FileTree.IsKeyboardFocusWithin;
+        ScrollViewer? scroll = preserveView ? FindScrollViewer(FileTree) : null;
+        double vertical = scroll?.VerticalOffset ?? 0;
+        double horizontal = scroll?.HorizontalOffset ?? 0;
         _updatingTree = true;
         try
         {
@@ -442,14 +488,18 @@ public partial class MainWindow : Window
                 TreeViewItem rootItem = CreateItem(root);
                 _root = rootItem;
                 FileTree.Items.Add(rootItem);
-                rootItem.IsExpanded = true;
-                LoadChildren(rootItem, root);
+                rootItem.IsExpanded = expanded?.Contains(".") ?? true;
+                if (rootItem.IsExpanded)
+                    LoadChildren(rootItem, root);
+                if (expanded is not null)
+                    RestoreExpandedFolders(rootItem, expanded);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
                 FolderMessage.Text = "The applications folder could not be opened. Check the configured folder path.";
                 FolderMessage.Visibility = Visibility.Visible;
-                ClearPreview();
+                if (!preserveView)
+                    ClearPreview();
 
                 return;
             }
@@ -462,6 +512,20 @@ public partial class MainWindow : Window
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
                 FolderCount.Text = "Folder count unavailable";
+            }
+
+            if (preserveView)
+            {
+                if (treePath == ".")
+                    _root.IsSelected = true;
+                else
+                    RestoreVisibleSelection(_root, treePath);
+                if (restoreFocus && FileTree.SelectedItem is TreeViewItem selected)
+                    selected.Focus();
+
+                scroll?.ScrollToHorizontalOffset(horizontal);
+                scroll?.ScrollToVerticalOffset(vertical);
+                return;
             }
 
             if (treePath is not null)
@@ -700,6 +764,12 @@ public partial class MainWindow : Window
 
     private void SelectionChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
     {
+        Entry? company = (e.NewValue as TreeViewItem)?.Tag as Entry;
+        bool canUpload = company is not null && company.Path != "." && IsTopFolder(company);
+        CompanyUploadPane.Visibility = canUpload ? Visibility.Visible : Visibility.Collapsed;
+        UploadHeading.Text = canUpload ? $"Upload files to {company!.Name}" : "";
+        UploadStatus.Text = "";
+
         if (_updatingTree || e.NewValue is not TreeViewItem { Tag: Entry entry } item
             || (entry.Folder && !IsTopFolder(entry)) || entry.Path == _selected?.Path)
             return;
@@ -725,6 +795,75 @@ public partial class MainWindow : Window
         finally
         {
             _updatingTree = false;
+        }
+    }
+
+    private async void ChooseUploadFiles(object sender, RoutedEventArgs e)
+    {
+        if (FileTree.SelectedItem is not TreeViewItem { Tag: Entry company })
+            return;
+
+        Microsoft.Win32.OpenFileDialog picker = new() { Multiselect = true, Title = $"Add files to {company.Name}" };
+        if (picker.ShowDialog(this) == true)
+            await UploadFiles(picker.FileNames);
+    }
+
+    private void UploadDragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private async void UploadDrop(object sender, DragEventArgs e)
+    {
+        e.Handled = true;
+        if (e.Data.GetData(DataFormats.FileDrop) is string[] paths)
+            await UploadFiles(paths);
+    }
+
+    internal async Task UploadFiles(string[] paths)
+    {
+        if (FileTree.SelectedItem is not TreeViewItem { Tag: Entry company } ||
+            !IsTopFolder(company) || company.Path == "." || paths.Length == 0)
+            return;
+
+        CompanyUploadPane.IsEnabled = false;
+        UploadStatus.Text = "Uploading…";
+        List<string> failed = [];
+        try
+        {
+            foreach (string path in paths)
+            {
+                string name = Path.GetFileName(path);
+                try
+                {
+                    await using FileStream content = File.OpenRead(path);
+                    await _library.AddCompanyFileAsync(company.Path, name, content);
+                }
+                catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
+                {
+                    failed.Add(name);
+                }
+            }
+
+            if (FileTree.SelectedItem is TreeViewItem { Tag: Entry selected } item && selected.Path == company.Path)
+            {
+                if (_searchPaths is not null)
+                    await SearchAsync(TreeSearch.Text.Trim(), _searchVersion);
+                else if (item.IsExpanded)
+                    LoadChildren(item, company);
+
+                if (SelectedTreePath == company.Path)
+                {
+                    UploadStatus.Text = $"Added {paths.Length - failed.Count} of {paths.Length} files.";
+                    if (failed.Count > 0)
+                        UploadStatus.Text += $" Could not add {string.Join(", ", failed)}. Check the names and whether the files already exist.";
+                }
+            }
+        }
+        finally
+        {
+            CompanyUploadPane.IsEnabled = true;
         }
     }
 
@@ -1026,6 +1165,8 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        _closed = true;
+        _folderWatcher?.Dispose();
         _searchVersion++;
         _searchTimer.Stop();
         ReleasePreview();
