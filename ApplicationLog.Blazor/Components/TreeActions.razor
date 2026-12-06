@@ -1,0 +1,17 @@
+@using Microsoft.AspNetCore.Components.Forms
+
+<dialog @ref="_dialog" class="tree-actions" aria-label="Tree actions">
+    <strong>@_target?.Name</strong>
+    <button @onclick="() => Create(false)">New file…</button>
+    <button @onclick="() => Create(true)">New folder…</button>
+    <label class="tree-import">Add files…<InputFile multiple OnChange="Import" aria-label="Add files" /></label>
+    @if (_target is { Path: not "." })
+    {
+        <button @onclick="Delete">Delete…</button>
+    }
+    <form method="dialog"><button>Cancel</button></form>
+</dialog>
+@if (_error is not null)
+{
+    <p class="message error" role="alert">@_error</p>
+}

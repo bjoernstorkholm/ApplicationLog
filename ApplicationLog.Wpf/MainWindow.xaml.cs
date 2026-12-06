@@ -521,10 +521,17 @@ public partial class MainWindow : Window
                 else
                     RestoreVisibleSelection(_root, treePath);
                 if (restoreFocus && FileTree.SelectedItem is TreeViewItem selected)
+                {
+                    // The rebuilt row must be attached to the visual tree before it can take keyboard focus.
+                    FileTree.UpdateLayout();
                     selected.Focus();
+                }
 
                 scroll?.ScrollToHorizontalOffset(horizontal);
                 scroll?.ScrollToVerticalOffset(vertical);
+                if (restoreFocus)
+                    RevealSelectedTreeRow();
+
                 return;
             }
 
@@ -567,7 +574,7 @@ public partial class MainWindow : Window
         {
             FontWeight = entry.Folder ? FontWeights.SemiBold : FontWeights.Normal
         });
-        TreeViewItem item = new TreeViewItem { Header = label, Tag = entry };
+        TreeViewItem item = new TreeViewItem { Header = label, Tag = entry, ContextMenu = TreeMenu(entry) };
         if (entry.Folder)
         {
             item.Items.Add(_unloaded);

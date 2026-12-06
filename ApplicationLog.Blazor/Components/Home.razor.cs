@@ -44,6 +44,7 @@ public partial class Home : IAsyncDisposable
     private DotNetObjectReference<Home>? _interop;
     private bool _attached;
     private bool _savePending;
+    private bool _revealWatchedRow;
     private bool _focusTreeSelection;
     private bool _revealTreeSelection;
 
@@ -88,6 +89,12 @@ public partial class Home : IAsyncDisposable
                 _revealTreeSelection = false;
                 await _sessionModule.InvokeVoidAsync("revealSelectedTreeRow", _tree, _focusTreeSelection);
                 _focusTreeSelection = false;
+            }
+
+            if (_revealWatchedRow)
+            {
+                _revealWatchedRow = false;
+                await _sessionModule.InvokeVoidAsync("revealFocusedTreeRow", _tree);
             }
 
             if (_savePending)
@@ -153,7 +160,7 @@ public partial class Home : IAsyncDisposable
             return;
 
         ReadRoot();
-        if (!string.IsNullOrWhiteSpace(SearchText))
+        if (_searchDelay is null && !string.IsNullOrWhiteSpace(SearchText))
             ApplySearch(preserveExpansion: true);
 
         if (_state.SelectedTreePath is not null && TryDescribe(_state.SelectedTreePath) is null)
@@ -162,8 +169,21 @@ public partial class Home : IAsyncDisposable
             _savePending = true;
         }
 
+        _revealWatchedRow = true;
         _fileRevision++;
         StateHasChanged();
+    }
+
+    private void TreeEdited()
+    {
+        if (_selected is not null && TryDescribe(_selected.RelativePath) is null)
+        {
+            _selected = null;
+            _state.PreviewPath = null;
+            _savePending = true;
+        }
+
+        RefreshWatchedTree();
     }
 
     private void Refresh()

@@ -59,7 +59,7 @@
                 <p class="message error" role="status">@_folderOpenError</p>
             }
         </div>
-        <div class="tree-pane-scroll" @ref="_tree">
+        <div class="tree-pane-scroll" @ref="_tree" tabindex="0" aria-label="File tree">
             @if (_rootError is not null)
             {
                 <p class="message" role="status">@_rootError</p>
@@ -85,6 +85,7 @@
                 </ul>
             }
         </div>
+        <TreeActions Changed="TreeEdited" />
     </aside>
     <div class="pane-divider" role="separator" aria-label="Resize panes" aria-orientation="vertical" tabindex="0"></div>
 
