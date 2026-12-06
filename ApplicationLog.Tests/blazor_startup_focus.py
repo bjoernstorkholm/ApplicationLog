@@ -190,6 +190,11 @@ def verify_folder_focus_after_reorder(page, root):
     reference.touch()
     os.utime(reference, (2_000_000_000, 2_000_000_000))
 
+    for index in range(35):
+        sibling = root / f"Sorted-{index}"
+        sibling.mkdir()
+        os.utime(sibling, (2_000_000_000, 2_000_000_000))
+
     def move_company(timestamp, first, second):
         marker.write_text(str(timestamp), encoding="utf-8")
         os.utime(marker, (timestamp, timestamp))
@@ -205,6 +210,7 @@ def verify_folder_focus_after_reorder(page, root):
     expect(company).to_have_attribute("aria-pressed", "true")
     move_company(2_010_000_000, "Archive", "Company")
     expect(company).to_be_focused()
+    expect(company).to_be_in_viewport(ratio=0.95)
     expect(company).to_have_attribute("aria-pressed", "true")
     search.focus()
     move_company(1_990_000_000, "Company", "Archive")

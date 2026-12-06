@@ -289,6 +289,10 @@ export function attach(root, tree, preview, dotnet) {
     });
 }
 
+export function revealFocusedTreeRow(tree) {
+    if (tree.contains(document.activeElement)) revealSelectedTreeRow(tree);
+}
+
 export function revealSelectedTreeRow(tree, focus = false) {
     const row = tree.querySelector('.tree-row[aria-pressed="true"]');
     if (!row) {
