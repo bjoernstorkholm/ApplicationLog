@@ -251,6 +251,10 @@ export function attach(root, tree, preview, dotnet) {
         }
         persist();
     }, { signal });
+    const resize = new ResizeObserver(() => {
+        if (!restoring) revealSelectedTreeRow(tree);
+    });
+    resize.observe(tree);
     const mutation = new MutationObserver(updateFrame);
     mutation.observe(preview, { childList: true, subtree: true });
     updateFrame();
@@ -277,6 +281,7 @@ export function attach(root, tree, preview, dotnet) {
         },
         dispose() {
             persist();
+            resize.disconnect();
             mutation.disconnect();
             frameEvents?.abort();
             events.abort();
