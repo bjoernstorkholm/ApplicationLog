@@ -317,7 +317,14 @@ public partial class Home : IAsyncDisposable
 
         if (entry.IsFolder)
         {
-            SelectFolder(entry);
+            _state.SelectedTreePath = entry.RelativePath;
+            _savePending = true;
+            if (string.IsNullOrEmpty(Path.GetDirectoryName(entry.RelativePath)))
+            {
+                _openError = null;
+                _selected = null;
+                _state.PreviewPath = null;
+            }
         }
         else
         {
@@ -325,6 +332,37 @@ public partial class Home : IAsyncDisposable
         }
 
         _revealTreeSelection = true;
+        StateHasChanged();
+    });
+
+    [JSInvokable]
+    public Task SelectStartupFolder(string path) => InvokeAsync(() =>
+    {
+        if (TryDescribe(path) is { IsFolder: true } folder)
+        {
+            SelectFolder(folder);
+            StateHasChanged();
+        }
+    });
+
+    [JSInvokable]
+    public Task ToggleTreeRow(string path) => InvokeAsync(() =>
+    {
+        if (TryDescribe(path) is not { IsFolder: true } folder)
+            return;
+
+        if (!string.IsNullOrEmpty(Path.GetDirectoryName(path)))
+            ToggleFolder(folder);
+        else
+        {
+            HashSet<string> expanded = _searchPaths is null ? _expandedFolders : _searchExpandedFolders;
+            if (!expanded.Remove(path))
+                expanded.Add(path);
+
+            _state.ExpandedFolders = _expandedFolders.ToArray();
+            _savePending = true;
+        }
+
         StateHasChanged();
     });
 

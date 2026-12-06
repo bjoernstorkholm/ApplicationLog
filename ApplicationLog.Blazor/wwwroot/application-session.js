@@ -65,7 +65,7 @@ function navigateTree(event, tree, dotnet) {
     const expanded = row.getAttribute("aria-expanded");
     if ((event.key === "ArrowRight" && expanded === "false") ||
         (event.key === "ArrowLeft" && expanded === "true")) {
-        row.click();
+        dotnet.invokeMethodAsync("ToggleTreeRow", row.dataset.treePath).catch(() => {});
         return;
     }
 
@@ -104,7 +104,7 @@ function focusRestoredFolder(tree, dotnet) {
 
     if (folder) {
         folder.focus({ preventScroll: true });
-        dotnet.invokeMethodAsync("SelectTreeRow", folder.dataset.treePath).catch(() => {});
+        dotnet.invokeMethodAsync("SelectStartupFolder", folder.dataset.treePath).catch(() => {});
     }
 }
 

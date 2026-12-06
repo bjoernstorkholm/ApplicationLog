@@ -81,6 +81,20 @@ def verify_startup(page):
     expect(archive).to_be_focused()
     expect(page.get_by_role("heading", name="Document preview")).to_be_visible()
 
+    first = archive.locator("..").get_by_role("button", name="log.txt", exact=False)
+    first.click()
+    first.press("ArrowLeft")
+    expect(archive).to_be_focused()
+    expect(archive).to_have_attribute("aria-pressed", "true")
+    archive.press("ArrowLeft")
+    expect(archive).to_have_attribute("aria-expanded", "false")
+    archive.press("ArrowRight")
+    expect(archive).to_have_attribute("aria-expanded", "true")
+    archive.press("ArrowRight")
+    first_child = archive.locator("..").locator("ul .tree-row").first
+    expect(first_child).to_be_focused()
+    expect(first_child).to_have_attribute("aria-pressed", "true")
+
 
 def verify_resize(page):
     # Shrink the viewport with a selected row below the new fold.
