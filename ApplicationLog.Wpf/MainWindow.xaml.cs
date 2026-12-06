@@ -741,7 +741,7 @@ public partial class MainWindow : Window
 
         Microsoft.Win32.OpenFileDialog picker = new() { Multiselect = true, Title = $"Add files to {company.Name}" };
         if (picker.ShowDialog(this) == true)
-            await UploadFiles(company, picker.FileNames);
+            await UploadFiles(picker.FileNames);
     }
 
     private void UploadDragOver(object sender, DragEventArgs e)
@@ -753,14 +753,14 @@ public partial class MainWindow : Window
     private async void UploadDrop(object sender, DragEventArgs e)
     {
         e.Handled = true;
-        if (FileTree.SelectedItem is TreeViewItem { Tag: Entry company } &&
-            e.Data.GetData(DataFormats.FileDrop) is string[] paths)
-            await UploadFiles(company, paths);
+        if (e.Data.GetData(DataFormats.FileDrop) is string[] paths)
+            await UploadFiles(paths);
     }
 
-    private async Task UploadFiles(Entry company, string[] paths)
+    internal async Task UploadFiles(string[] paths)
     {
-        if (!IsTopFolder(company) || company.Path == "." || paths.Length == 0)
+        if (FileTree.SelectedItem is not TreeViewItem { Tag: Entry company } ||
+            !IsTopFolder(company) || company.Path == "." || paths.Length == 0)
             return;
 
         CompanyUploadPane.IsEnabled = false;

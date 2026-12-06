@@ -78,6 +78,48 @@ public sealed class WpfTreeSearchTests
     }
 
     [Fact]
+    public void ImportingFilesUpdatesTheSelectedCompanyAndItsTree()
+    {
+        using TestDirectory fixture = new();
+        using TestDirectory source = new();
+        string company = fixture.CreateFolder("Company");
+        string other = fixture.CreateFolder("Other");
+        string path = source.CreateText("offer.txt", "Example offer");
+
+        RunOnStaThread(() =>
+        {
+            MainWindow window = new(new Library(fixture.Path), sessionPath: null);
+            try
+            {
+                window.Show();
+                window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                TreeView tree = Assert.IsType<TreeView>(window.FindName("FileTree"));
+                TreeViewItem folder = FindItem(Root(tree), "Company");
+                folder.IsExpanded = true;
+                folder.IsSelected = true;
+
+                Task upload = window.UploadFiles([path]);
+                DateTime deadline = DateTime.UtcNow.AddSeconds(5);
+                while (!upload.IsCompleted)
+                {
+                    Assert.True(DateTime.UtcNow < deadline, "The file import did not finish.");
+                    window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                }
+
+                upload.GetAwaiter().GetResult();
+                Assert.Same(folder, tree.SelectedItem);
+                Assert.Equal("offer.txt", Assert.IsType<Entry>(FindItem(folder, "Company", "offer.txt").Tag).Name);
+                Assert.Equal("Example offer", File.ReadAllText(Path.Combine(company, "offer.txt")));
+                Assert.Empty(Directory.GetFiles(other));
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
     public void ClearingSearchAfterSelectingAFileKeepsAndRevealsOnlyItsBranch()
     {
         using TestDirectory fixtures = new();
