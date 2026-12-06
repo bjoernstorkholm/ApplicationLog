@@ -14,18 +14,18 @@ public sealed class WpfTreeSearchTests
     [InlineData(true, false)]
     [InlineData(false, true)]
     [InlineData(true, true)]
-    public void StartupSelectsFirstChildOfTopFolderAndKeepsNestedFolderPreview(bool filtered, bool topLevel)
+    public void StartupRestoresSavedSelectionAndPreview(bool filtered, bool topLevel)
     {
         using TestDirectory fixtures = new();
         string folderPath = topLevel ? "Report" : Path.Combine("Report", "2026");
-        string expectedSelection = topLevel ? Path.Combine(folderPath, "Report.txt") : folderPath;
+        string expectedSelection = Path.Combine(folderPath, "Report.txt");
         string previewPath = Path.Combine("Archive", "old.txt");
         fixtures.CreateText(previewPath, "Saved preview");
         fixtures.CreateText(Path.Combine(folderPath, "Report.txt"), "");
         string sessionPath = Path.Combine(fixtures.Path, "session.json");
         WindowSession session = new()
         {
-            TreePath = previewPath,
+            TreePath = expectedSelection,
             PreviewPath = previewPath,
             ExpandedFolders = filtered ? [".", "Archive"] : [".", "Report", folderPath],
             FilteredExpandedFolders = filtered ? [".", "Report", folderPath] : null,
@@ -53,13 +53,13 @@ public sealed class WpfTreeSearchTests
                 TreeViewItem report = FindItem(Root(tree), "Report");
                 TreeViewItem folder = topLevel ? report : FindItem(report, "Report", "2026");
                 Assert.True(folder.IsExpanded);
-                Assert.Same(topLevel ? FindItem(report, "Report", "Report.txt") : folder, tree.SelectedItem);
+                Assert.Same(FindItem(folder, expectedSelection), tree.SelectedItem);
                 FrameworkElement header = Assert.IsAssignableFrom<FrameworkElement>(folder.Header);
                 double headerTop = header.TranslatePoint(new Point(), tree).Y;
                 Assert.InRange(headerTop, 0d, tree.ActualHeight - header.ActualHeight);
                 TextBlock document = Assert.IsType<TextBlock>(window.FindName("DocumentName"));
                 Assert.True(document.IsVisible);
-                Assert.Equal(topLevel ? "Report.txt" : "old.txt", document.Text);
+                Assert.Equal("old.txt", document.Text);
             }
             finally
             {
