@@ -78,7 +78,7 @@
                     @foreach (FileEntry entry in visibleEntries)
                     {
                         <TreeNode @key="entry.RelativePath" Entry="entry" SelectedPath="@_state.SelectedTreePath"
-                                  ExpandedFolders="VisibleExpandedFolders" SortByDate="_state.SortByDate"
+                                  FileRevision="_fileRevision" ExpandedFolders="VisibleExpandedFolders" SortByDate="_state.SortByDate"
                                   SortDescending="_state.SortDescending" SearchPaths="_searchPaths"
                                   OnSelect="Select" OnToggle="ToggleFolder" />
                     }

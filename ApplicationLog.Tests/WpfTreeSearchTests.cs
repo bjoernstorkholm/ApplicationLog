@@ -120,6 +120,43 @@ public sealed class WpfTreeSearchTests
     }
 
     [Fact]
+    public void ExternalChangesUpdateExpandedFolderAndKeepFileSelected()
+    {
+        using TestDirectory fixture = new();
+        fixture.CreateText("Company/keep.txt", "Selected");
+        RunOnStaThread(() =>
+        {
+            MainWindow window = new(new Library(fixture.Path), sessionPath: null);
+            try
+            {
+                window.Show();
+                window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                TreeView tree = Assert.IsType<TreeView>(window.FindName("FileTree"));
+                TreeViewItem folder = FindItem(Root(tree), "Company");
+                folder.IsExpanded = true;
+                FindItem(folder, "Company", "keep.txt").IsSelected = true;
+                fixture.CreateText("Company/new.txt", "External change");
+                DateTime deadline = DateTime.UtcNow.AddSeconds(8);
+                while (!FindItem(Root(tree), "Company").Items.OfType<TreeViewItem>()
+                    .Any(item => item.Tag is Entry { Name: "new.txt" }))
+                {
+                    Assert.True(DateTime.UtcNow < deadline, "The new file did not appear in the expanded folder.");
+                    Thread.Sleep(20);
+                    window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                }
+
+                folder = FindItem(Root(tree), "Company");
+                Assert.True(folder.IsExpanded);
+                Assert.Same(FindItem(folder, "Company", "keep.txt"), tree.SelectedItem);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
     public void ClearingSearchAfterSelectingAFileKeepsAndRevealsOnlyItsBranch()
     {
         using TestDirectory fixtures = new();

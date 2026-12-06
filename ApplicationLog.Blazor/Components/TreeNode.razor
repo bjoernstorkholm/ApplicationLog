@@ -22,7 +22,7 @@
                     @foreach (FileEntry child in _children)
                     {
                         <TreeNode @key="child.RelativePath" Entry="child" SelectedPath="@SelectedPath"
-                                  ExpandedFolders="ExpandedFolders" SortByDate="SortByDate"
+                                  FileRevision="FileRevision" ExpandedFolders="ExpandedFolders" SortByDate="SortByDate"
                                   SortDescending="SortDescending" SearchPaths="SearchPaths"
                                   OnSelect="OnSelect" OnToggle="OnToggle" />
                     }

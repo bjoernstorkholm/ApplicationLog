@@ -1,3 +1,4 @@
+using Applications;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
@@ -31,6 +32,9 @@ public partial class Home : IAsyncDisposable
     private FileEntry? _selected;
     private int? _folderCount;
     private int _treeVersion;
+    private int _fileRevision;
+    private FolderWatcher? _folderWatcher;
+    private bool _disposed;
     private string? _rootError;
     private string? _folderOpenError;
     private string? _openError;
@@ -57,6 +61,7 @@ public partial class Home : IAsyncDisposable
         {
             if (firstRender)
             {
+                StartWatching();
                 _sessionModule = await JS.InvokeAsync<IJSObjectReference>("import", "./application-session.js");
                 BrowserSession? saved = await _sessionModule.InvokeAsync<BrowserSession?>("load", Files.Root);
                 if (saved is not null)
@@ -139,8 +144,31 @@ public partial class Home : IAsyncDisposable
         _state.PreviewPath = _selected?.RelativePath;
     }
 
+    private void StartWatching() =>
+        _folderWatcher ??= FolderWatcher.TryStart(Files.Root, () => _ = InvokeAsync(RefreshWatchedTree));
+
+    private void RefreshWatchedTree()
+    {
+        if (_disposed)
+            return;
+
+        ReadRoot();
+        if (!string.IsNullOrWhiteSpace(SearchText))
+            ApplySearch(preserveExpansion: true);
+
+        if (_state.SelectedTreePath is not null && TryDescribe(_state.SelectedTreePath) is null)
+        {
+            _state.SelectedTreePath = null;
+            _savePending = true;
+        }
+
+        _fileRevision++;
+        StateHasChanged();
+    }
+
     private void Refresh()
     {
+        StartWatching();
         _rootError = null;
         _folderOpenError = null;
         _openError = null;
@@ -226,7 +254,7 @@ public partial class Home : IAsyncDisposable
         await _searchInput.FocusAsync();
     }
 
-    private void ApplySearch()
+    private void ApplySearch(bool preserveExpansion = false)
     {
         if (string.IsNullOrWhiteSpace(SearchText) && _searchPaths is not null)
         {
@@ -259,7 +287,9 @@ public partial class Home : IAsyncDisposable
             _revealTreeSelection = true;
         }
 
-        _searchExpandedFolders.Clear();
+        if (!preserveExpansion)
+            _searchExpandedFolders.Clear();
+
         _searchPaths = null;
         _searchError = null;
         if (_rootError is not null || string.IsNullOrWhiteSpace(SearchText))
@@ -488,6 +518,8 @@ public partial class Home : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        _disposed = true;
+        _folderWatcher?.Dispose();
         _searchDelay?.Cancel();
         try
         {

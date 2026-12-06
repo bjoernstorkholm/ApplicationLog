@@ -148,6 +148,33 @@ def verify_company_upload(page, root):
         session.detach()
 
 
+def verify_file_events(page, root):
+    search = page.get_by_role("searchbox")
+    search.fill("Archive")
+    archive = page.locator(".tree-row").filter(has_text="Archive").first
+    expect(archive).to_have_attribute("aria-expanded", "false")
+    archive.click()
+    keep = page.get_by_role("button", name="another.txt", exact=False)
+    keep.click()
+    added = root / "Archive" / "watched.txt"
+    added.write_text("External", encoding="utf-8")
+    row = page.get_by_role("button", name="watched.txt", exact=False)
+    expect(row).to_be_visible()
+    expect(keep).to_be_focused()
+    timestamp = row.locator("time")
+    previous = timestamp.get_attribute("datetime")
+    os.utime(added, (1_650_000_000, 1_650_000_000))
+    expect(timestamp).not_to_have_attribute("datetime", previous)
+    renamed = added.rename(added.with_name("renamed.txt"))
+    expect(row).to_have_count(0)
+    renamed_row = page.get_by_role("button", name="renamed.txt", exact=False)
+    expect(renamed_row).to_be_visible()
+    renamed.unlink()
+    expect(renamed_row).to_have_count(0)
+    expect(keep).to_have_attribute("aria-pressed", "true")
+    expect(search).to_have_value("Archive")
+
+
 def main():
     repo = Path(__file__).resolve().parents[1]
     url = "http://localhost:5176"
@@ -189,6 +216,7 @@ def main():
                 verify_startup(page)
                 verify_resize(page)
                 verify_company_upload(page, Path(root))
+                verify_file_events(page, Path(root))
                 browser.close()
         finally:
             app.terminate()
