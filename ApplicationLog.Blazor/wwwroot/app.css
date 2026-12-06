@@ -232,9 +232,14 @@ h1, h2, h3, p { margin: 0; }
 }
 .company-file-drop {
     position: relative;
-    display: block;
-    padding: 2rem;
-    border: 2px dashed #647d76;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: .75rem;
+    padding: 1.5rem;
+    background: #f5faf8;
+    border: 1px dashed #647d76;
     border-radius: .4rem;
 }
 .company-file-drop input {
@@ -245,4 +250,6 @@ h1, h2, h3, p { margin: 0; }
     opacity: 0;
     cursor: pointer;
 }
-.company-file-drop:focus-within { outline: 2px solid currentColor; }
+.company-file-drop:hover .upload-choice { background: #104e40; }
+.company-file-drop:focus-within .upload-choice { outline: 2px solid #006550; outline-offset: 3px; }
+.company-file-drop:has(input:disabled) { opacity: .6; }

@@ -112,6 +112,11 @@ def verify_company_upload(page, root):
     company = page.locator(".tree-pane-scroll").get_by_role("button", name="Company", exact=False)
     company.click()
     chooser = page.get_by_label("Choose files for Company")
+    choice = page.locator(".upload-choice")
+    expect(choice).to_have_text("Choose files…")
+    expect(choice).to_have_css("background-color", "rgb(20, 100, 81)")
+    chooser.focus()
+    expect(choice).to_have_css("outline-style", "solid")
     with page.expect_file_chooser() as picker:
         chooser.click()
     picker.value.set_files([

@@ -3,7 +3,8 @@
 <div class="empty">
     <h2>Upload files to @Company</h2>
     <label class="company-file-drop">
-        Drop files here or choose files
+        <span>Drop files here or</span>
+        <span class="action primary upload-choice">Choose files…</span>
         <InputFile multiple disabled="@_busy" OnChange="Upload" aria-label="@($"Choose files for {Company}")" />
     </label>
     <p role="status">@_status</p>
