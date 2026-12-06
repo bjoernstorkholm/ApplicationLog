@@ -11,7 +11,7 @@ public partial class MainWindow
 {
     private ContextMenu TreeMenu(Entry entry)
     {
-        ContextMenu menu = new();
+        ContextMenu menu = new() { Style = (Style)FindResource("TreeActionMenu") };
         menu.Opened += (_, _) =>
         {
             menu.Items.Clear();
@@ -19,12 +19,12 @@ public partial class MainWindow
             AddCommand("New folder…", () => CreateTreeEntry(entry, true));
             AddCommand("Add files…", () => ImportTreeFiles(entry));
             if (entry.Path != ".")
-                AddCommand("Delete…", () => DeleteTreeEntry(entry));
+                AddCommand("Delete…", () => DeleteTreeEntry(entry)).Tag = "delete";
         };
 
-        void AddCommand(string label, Func<Task> command)
+        MenuItem AddCommand(string label, Func<Task> command)
         {
-            MenuItem item = new() { Header = label };
+            MenuItem item = new() { Header = label, Style = (Style)FindResource("TreeActionItem") };
             item.Click += async (_, _) =>
             {
                 try
@@ -39,6 +39,8 @@ public partial class MainWindow
                 RefreshWatchedTree();
             };
             menu.Items.Add(item);
+
+            return item;
         }
 
         return menu;

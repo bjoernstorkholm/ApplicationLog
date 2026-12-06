@@ -254,7 +254,13 @@ export function attach(root, tree, preview, dotnet) {
     const resize = new ResizeObserver(() => {
         if (!restoring) revealSelectedTreeRow(tree);
     });
-    resize.observe(tree);
+    resize.observe(tree, { box: "border-box" });
+    // Blazor can refocus a moved button while applying a keyed tree update. Restore the
+    // last scroll offsets in the same render, before the browser delivers its scroll event.
+    const fileRefresh = new MutationObserver(() => {
+        if (!restoring) tree.scrollTo(offset(treePosition?.[0]), offset(treePosition?.[1]));
+    });
+    fileRefresh.observe(tree, { attributes: true, attributeFilter: ["data-file-revision"] });
     const mutation = new MutationObserver(updateFrame);
     mutation.observe(preview, { childList: true, subtree: true });
     updateFrame();
@@ -282,15 +288,12 @@ export function attach(root, tree, preview, dotnet) {
         dispose() {
             persist();
             resize.disconnect();
+            fileRefresh.disconnect();
             mutation.disconnect();
             frameEvents?.abort();
             events.abort();
         }
     });
-}
-
-export function revealFocusedTreeRow(tree) {
-    if (tree.contains(document.activeElement)) revealSelectedTreeRow(tree);
 }
 
 export function revealSelectedTreeRow(tree, focus = false) {

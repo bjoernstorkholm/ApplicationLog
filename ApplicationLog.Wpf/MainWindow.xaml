@@ -6,6 +6,43 @@
         PreviewKeyDown="ZoomKeyDown">
     <Window.Resources>
         <SolidColorBrush x:Key="HeaderGreen" Color="#153C38" />
+        <Style x:Key="TreeActionMenu" TargetType="ContextMenu">
+            <Setter Property="MinWidth" Value="168" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ContextMenu">
+                        <Border CornerRadius="8" BorderThickness="1" BorderBrush="#B9CBC4" Background="White" Padding="5">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
+                            </ScrollViewer>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="TreeActionItem" TargetType="MenuItem">
+            <Setter Property="Foreground" Value="#193D36" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="MenuItem">
+                        <Border x:Name="Row" Background="Transparent" CornerRadius="5" Padding="12,7">
+                            <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="#DEEFE8" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="Tag" Value="delete">
+                    <Setter Property="Foreground" Value="#982D30" />
+                    <Setter Property="Margin" Value="0,3,0,0" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
         <Style x:Key="UploadButton" TargetType="Button">
             <Setter Property="Background" Value="{StaticResource HeaderGreen}" />
             <Setter Property="Foreground" Value="White" />

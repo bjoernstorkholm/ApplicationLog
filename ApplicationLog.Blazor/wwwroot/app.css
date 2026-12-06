@@ -45,7 +45,7 @@ h1, h2, h3, p { margin: 0; }
     border-right: 1px solid #dce3e5;
 }
 .tree-pane-header { flex: none; padding: 1.35rem 1rem 0; }
-.tree-pane-scroll { flex: 1; min-height: 0; overflow: auto; padding: 0 1rem 1.35rem; }
+.tree-pane-scroll { overflow-anchor: none; flex: 1; min-height: 0; overflow: auto; padding: 0 1rem 1.35rem; }
 .pane-divider {
     cursor: col-resize;
     touch-action: none;
@@ -254,10 +254,47 @@ h1, h2, h3, p { margin: 0; }
 .company-file-drop:focus-within .upload-choice { outline: 2px solid #006550; outline-offset: 3px; }
 .company-file-drop:has(input:disabled) { opacity: .6; }
 
-.tree-actions { position: fixed; inset: auto; margin: 0; min-width: 10rem; max-width: 90vw; padding: .3rem; border: 1px solid #9eb4ad; border-radius: .4rem; color: #203733; }
+.tree-actions {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    min-width: 11rem;
+    max-width: 90vw;
+    max-height: 90vh;
+    padding: .35rem;
+    border: 1px solid #b9cbc4;
+    border-radius: .65rem;
+    background: white;
+    color: #193d36;
+    box-shadow: 0 .45rem 1.5rem #13372c30;
+}
+.tree-actions::backdrop { background: transparent; }
 .tree-actions[open] { display: grid; }
-.tree-actions strong { padding: .35rem .65rem; overflow-wrap: anywhere; }
-.tree-actions button, .tree-import { display: block; width: 100%; text-align: left; padding: .4rem .65rem; border: 0; background: white; font: inherit; cursor: pointer; }
-.tree-actions button:hover, .tree-import:hover, .tree-import:focus-within { background: #e6f2ec; }
-.tree-import { position: relative; box-sizing: border-box; }
+.tree-actions strong {
+    padding: .35rem .7rem .5rem;
+    margin-bottom: .2rem;
+    border-bottom: 1px solid #e0e9e4;
+    color: #48635b;
+    font-size: .85rem;
+    overflow-wrap: anywhere;
+}
+.tree-actions button, .tree-import {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    text-align: left;
+    padding: .45rem .7rem;
+    border: 0;
+    border-radius: .35rem;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+.tree-actions button:hover, .tree-import:hover,
+.tree-actions button:focus-visible, .tree-import:focus-within { background: #deefe8; }
+.tree-actions button:focus-visible, .tree-import:focus-within { outline: 2px solid #146451; outline-offset: -2px; }
+.tree-actions .delete-entry { color: #982d30; margin-top: .2rem; }
+.tree-actions form { border-top: 1px solid #e0e9e4; margin-top: .2rem; padding-top: .2rem; }
+.tree-import { position: relative; }
 .tree-import input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }

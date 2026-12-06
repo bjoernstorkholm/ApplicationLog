@@ -529,8 +529,6 @@ public partial class MainWindow : Window
 
                 scroll?.ScrollToHorizontalOffset(horizontal);
                 scroll?.ScrollToVerticalOffset(vertical);
-                if (restoreFocus)
-                    RevealSelectedTreeRow();
 
                 return;
             }
