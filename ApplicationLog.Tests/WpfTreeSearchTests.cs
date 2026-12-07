@@ -1,6 +1,7 @@
 using System.Runtime.ExceptionServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
 using ApplicationLog.Wpf;
 using Applications;
@@ -97,6 +98,11 @@ public sealed class WpfTreeSearchTests
                 foreach (TreeViewItem row in new[] { root, company, file })
                 {
                     ContextMenu menu = Assert.IsType<ContextMenu>(row.ContextMenu);
+                    CustomPopupPlacementCallback placement = Assert.IsType<CustomPopupPlacementCallback>(menu.CustomPopupPlacementCallback);
+                    Size menuSize = new(180, 140);
+                    CustomPopupPlacement[] candidates = placement(menuSize, new Size(), new Point());
+                    Assert.Equal(new[] { new Point(), new Point(0, -140), new Point(-180, 0), new Point(-180, -140) },
+                        candidates.Select(candidate => candidate.Point));
                     menu.PlacementTarget = row;
                     menu.IsOpen = true;
                     window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);

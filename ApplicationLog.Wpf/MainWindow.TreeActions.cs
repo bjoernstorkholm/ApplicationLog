@@ -1,6 +1,8 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using Applications;
 using Microsoft.VisualBasic;
 using Microsoft.Win32;
@@ -20,9 +22,34 @@ public partial class MainWindow
         return _entryMenu ??= CreateTreeMenu(canDelete: true);
     }
 
+    private static void PositionTreeMenu(object sender, ContextMenuEventArgs e)
+    {
+        TreeViewItem row = (TreeViewItem)sender;
+        if (e.CursorLeft == -1 && e.CursorTop == -1)
+        {
+            row.ClearValue(ContextMenuService.PlacementProperty);
+            row.ClearValue(ContextMenuService.PlacementRectangleProperty);
+            return;
+        }
+
+        Point pointer = Mouse.GetPosition(row);
+        ContextMenuService.SetPlacementRectangle(row, new Rect(pointer, new Size(0, 0)));
+        ContextMenuService.SetPlacement(row, PlacementMode.Custom);
+    }
+
     private ContextMenu CreateTreeMenu(bool canDelete)
     {
-        ContextMenu menu = new() { Style = (Style)FindResource("TreeActionMenu") };
+        ContextMenu menu = new()
+        {
+            Style = (Style)FindResource("TreeActionMenu"),
+            CustomPopupPlacementCallback = (size, _, _) =>
+            [
+                new(new Point(0, 0), PopupPrimaryAxis.Vertical),
+                new(new Point(0, -size.Height), PopupPrimaryAxis.Vertical),
+                new(new Point(-size.Width, 0), PopupPrimaryAxis.Vertical),
+                new(new Point(-size.Width, -size.Height), PopupPrimaryAxis.Vertical)
+            ]
+        };
         Entry? targetEntry = null;
         // WPF can release the placement target as the menu closes, before routing the click.
         menu.Opened += (_, _) => targetEntry = (menu.PlacementTarget as TreeViewItem)?.Tag as Entry;
