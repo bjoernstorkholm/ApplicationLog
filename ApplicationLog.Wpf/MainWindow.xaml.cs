@@ -35,6 +35,8 @@ public partial class MainWindow : Window
     private TreeViewItem? _root;
     private Entry? _selected;
     private FolderWatcher? _folderWatcher;
+    private bool _restoringStartup = true;
+    private bool _watchRefreshPending;
     private bool _closed;
     private bool _updatingTree;
     private Point? _pathClickStart;
@@ -82,6 +84,13 @@ public partial class MainWindow : Window
                 RestoreScrollPositions(session);
                 FocusStartupFolder(session.TreePath);
             }, DispatcherPriority.ContextIdle);
+
+            _restoringStartup = false;
+            if (_watchRefreshPending)
+            {
+                _watchRefreshPending = false;
+                RefreshWatchedTree();
+            }
         };
     }
 
@@ -434,6 +443,12 @@ public partial class MainWindow : Window
     {
         if (_closed)
             return;
+
+        if (_restoringStartup)
+        {
+            _watchRefreshPending = true;
+            return;
+        }
 
         string query = TreeSearch.Text.Trim();
         if (query.Length > 0)
