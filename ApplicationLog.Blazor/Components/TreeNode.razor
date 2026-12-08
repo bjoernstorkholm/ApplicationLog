@@ -32,7 +32,7 @@
     }
     else
     {
-        <button type="button" class="tree-row file" data-tree-path="@Entry.RelativePath" aria-pressed="@Selected"
+        <button type="button" class="tree-row file" draggable="true" data-tree-path="@Entry.RelativePath" aria-pressed="@Selected"
                 @onclick="SelectFile">
             <span class="tree-icon file-icon" aria-hidden="true"></span>
             <span><time class="tree-date" datetime="@Timestamp">@Modified</time> @Entry.Name</span>

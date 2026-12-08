@@ -5,6 +5,25 @@ namespace ApplicationLog.Tests;
 public sealed class TreeActionTests
 {
     [Fact]
+    public void FilesMoveBetweenParentAndChildWithoutReplacingExistingFiles()
+    {
+        using TestDirectory fixture = new();
+        string original = fixture.CreateText("note.txt", "original");
+        string folder = fixture.CreateFolder("Company");
+        Library library = new(fixture.Path);
+        library.MoveFile("note.txt", "Company");
+        Assert.False(File.Exists(original));
+        Assert.Equal("original", File.ReadAllText(Path.Combine(folder, "note.txt")));
+        File.WriteAllText(original, "keep");
+        string child = Path.Combine("Company", "note.txt");
+        Assert.Throws<IOException>(() => library.MoveFile(child, "."));
+        Assert.Equal("keep", File.ReadAllText(original));
+        File.Delete(original);
+        library.MoveFile(child, ".");
+        Assert.Equal("original", File.ReadAllText(original));
+    }
+
+    [Fact]
     public async Task MenuCommandsOperateOnTheTargetFolderOrTheFilesParent()
     {
         using TestDirectory fixture = new();
