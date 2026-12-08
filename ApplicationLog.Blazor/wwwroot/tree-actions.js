@@ -19,6 +19,36 @@ export function attach(dialog, dotnet) {
         dialog.style.top = Math.max(0, Math.min(y, innerHeight - dialog.offsetHeight)) + "px";
     }
 
+    let source = null;
+    tree.addEventListener("dragstart", event => {
+        source = event.target.closest(".file[draggable=true]")?.dataset.treePath;
+        if (source) {
+            event.dataTransfer.setData("text/plain", source);
+            event.dataTransfer.effectAllowed = "move";
+        }
+    }, options);
+    tree.addEventListener("dragend", () => { source = null; }, options);
+
+    function destination(event) {
+        const row = event.target.closest("[data-tree-path]");
+        return row ? (row.classList.contains("folder") ? row.dataset.treePath : null) : ".";
+    }
+
+    tree.addEventListener("dragover", event => {
+        if (source && destination(event)) {
+            event.preventDefault();
+            event.dataTransfer.dropEffect = "move";
+        }
+    }, options);
+    tree.addEventListener("drop", event => {
+        const folder = destination(event);
+        if (!source || !folder) return;
+        event.preventDefault();
+        const path = source;
+        source = null;
+        dotnet.invokeMethodAsync("MoveFile", path, folder);
+    }, options);
+
     tree.addEventListener("contextmenu", event => open(event, !event.button), options);
     tree.addEventListener("keydown", event => {
         if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) open(event, true);

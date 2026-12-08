@@ -669,6 +669,8 @@ public partial class MainWindow : Window
             };
         }
 
+        ConfigureTreeDrag(label, entry);
+
         return item;
     }
 

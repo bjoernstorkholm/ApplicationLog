@@ -356,6 +356,20 @@ def main():
                     {"name": "nested.txt", "mimeType": "text/plain", "buffer": b"nested"})
                 expect(page.get_by_text("Added 1 of 1 files.")).to_be_visible()
                 assert (Path(root) / "Company/Interview/nested.txt").read_bytes() == b"nested"
+                company = page.locator('[data-tree-path="Company"]')
+                company.click()
+                nested = page.locator('[data-tree-path="Company/Interview"]')
+                if nested.get_attribute("aria-expanded") == "false":
+                    nested.click()
+                original = Path(root) / "Company" / "move-me.txt"
+                original.write_text("move fixture")
+                parent_file = page.locator('[data-tree-path="Company/move-me.txt"]')
+                child_file = page.locator('[data-tree-path="Company/Interview/move-me.txt"]')
+                parent_file.drag_to(nested)
+                expect(child_file).to_be_visible()
+                child_file.drag_to(company)
+                expect(parent_file).to_be_visible()
+                assert original.read_text() == "move fixture"
                 nested.click()
                 verify_tree_actions(page, Path(root))
                 verify_folder_focus_after_reorder(page, Path(root))

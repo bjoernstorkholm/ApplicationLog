@@ -110,6 +110,16 @@ public sealed class Library(string root)
         Directory.CreateDirectory(destination);
     }
 
+    internal void MoveFile(string path, string folder)
+    {
+        string source = Resolve(path);
+        string destination = ChildPath(folder, Path.GetFileName(source));
+        if (source == destination)
+            return;
+
+        File.Move(source, destination, overwrite: false);
+    }
+
     internal void DeleteEntry(string path, bool folder)
     {
         string target = Resolve(path);
