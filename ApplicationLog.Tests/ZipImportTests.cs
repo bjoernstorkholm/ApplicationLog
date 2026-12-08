@@ -27,7 +27,7 @@ public sealed class ZipImportTests
     public async Task FailedImportPreservesExistingFiles(string rejected)
     {
         using TestDirectory fixture = new();
-        string kept = fixture.CreateText("Company/keep.txt", "keep");
+        string kept = fixture.CreateText(Path.Combine("Company", "keep.txt"), "keep");
         using MemoryStream archive = Archive("nested/first.txt", rejected);
         await Assert.ThrowsAsync<IOException>(() => new Library(fixture.Path).AddFileAsync("Company", "files.zip", archive));
         Assert.Equal(kept, Assert.Single(Directory.GetFiles(fixture.Path, "*", SearchOption.AllDirectories)));
