@@ -214,6 +214,8 @@ def verify_folder_focus_after_reorder(page, root):
             }""", arg=[first, second])
 
     move_company(1_990_000_000, "Company", "Archive")
+    # The initial sort order can already match while the watcher is still loading fixture rows.
+    expect(page.locator('.tree-row[data-tree-path^="Sorted-"]')).to_have_count(35)
     company.click()
     expect(company).to_have_attribute("aria-pressed", "true")
     tree = page.locator(".tree-pane-scroll")
