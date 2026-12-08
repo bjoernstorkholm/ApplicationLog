@@ -14,6 +14,58 @@ public partial class MainWindow
     private ContextMenu? _rootMenu;
     private ContextMenu? _entryMenu;
 
+    private void ConfigureTreeDrag(TextBlock label, Entry entry)
+    {
+        const string format = "ApplicationLog.TreeFile";
+        if (entry.Folder)
+        {
+            label.AllowDrop = true;
+            label.DragOver += (_, e) =>
+            {
+                e.Effects = e.Data.GetDataPresent(format) ? DragDropEffects.Move : DragDropEffects.None;
+                e.Handled = true;
+            };
+            label.Drop += (_, e) =>
+            {
+                e.Handled = true;
+                if (e.Data.GetData(format) is not string path || !SaveDraft())
+                    return;
+
+                try
+                {
+                    _library.MoveFile(path, entry.Path);
+                    RefreshWatchedTree();
+                }
+                catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
+                {
+                    MessageBox.Show(this, ex.Message, "Move file", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
+            };
+            return;
+        }
+
+        Point? start = null;
+        label.PreviewMouseLeftButtonDown += (_, e) => start = e.GetPosition(label);
+        label.MouseMove += (_, e) =>
+        {
+            if (start is not Point origin || e.LeftButton != MouseButtonState.Pressed)
+                return;
+
+            Vector distance = e.GetPosition(label) - origin;
+            if (Math.Abs(distance.X) < SystemParameters.MinimumHorizontalDragDistance &&
+                Math.Abs(distance.Y) < SystemParameters.MinimumVerticalDragDistance)
+                return;
+
+            start = null;
+            DragDrop.DoDragDrop(label, new DataObject(format, entry.Path), DragDropEffects.Move);
+        };
+        label.MouseLeave += (_, e) =>
+        {
+            if (e.LeftButton != MouseButtonState.Pressed)
+                start = null;
+        };
+    }
+
     private ContextMenu TreeMenu(Entry entry)
     {
         if (entry.Path == ".")

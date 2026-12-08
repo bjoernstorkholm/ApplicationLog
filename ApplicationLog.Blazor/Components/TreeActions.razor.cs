@@ -46,6 +46,23 @@ public partial class TreeActions : IAsyncDisposable
         return _target is not null;
     }
 
+    [JSInvokable]
+    public async Task MoveFile(string path, string folder)
+    {
+        _error = null;
+        try
+        {
+            Files.Library.MoveFile(path, folder);
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex) when (IsFileError(ex))
+        {
+            _error = ex.Message;
+        }
+
+        StateHasChanged();
+    }
+
     private async Task Create(bool folder)
     {
         string destination = _target!.TargetFolder;
