@@ -95,7 +95,7 @@ public partial class MainWindow
         if (folder)
             _library.CreateFolder(entry.TargetFolder, name);
         else
-            await _library.AddFileAsync(entry.TargetFolder, name, Stream.Null);
+            await _library.WriteFileAsync(entry.TargetFolder, name, Stream.Null);
     }
 
     private async Task ImportTreeFiles(Entry entry)

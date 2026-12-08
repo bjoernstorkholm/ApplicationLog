@@ -61,7 +61,7 @@ public partial class TreeActions : IAsyncDisposable
             if (folder)
                 Files.Library.CreateFolder(destination, name);
             else
-                await Files.Library.AddFileAsync(destination, name, Stream.Null);
+                await Files.Library.WriteFileAsync(destination, name, Stream.Null);
         }
         catch (Exception ex) when (IsFileError(ex))
         {

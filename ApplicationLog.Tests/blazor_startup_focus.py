@@ -1,6 +1,8 @@
 """Run with python after installing Playwright, Chromium and the .NET 10 SDK."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import io
+import zipfile
 import os
 import subprocess
 import time
@@ -125,6 +127,12 @@ def verify_company_upload(page, root):
     ])
     expect(page.get_by_role("status").filter(has_text="Added 2 of 2")).to_be_visible()
     expect(page.get_by_role("button", name="new.txt", exact=False)).to_be_visible()
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w") as zip_file:
+        zip_file.writestr("nested/offer.txt", "Example offer")
+    chooser.set_input_files({"name": "documents.zip", "mimeType": "application/zip", "buffer": archive.getvalue()})
+    expect(page.get_by_role("button", name="documents.zip", exact=False)).to_be_visible()
+    assert (root / "Company/nested/offer.txt").read_text() == "Example offer"
     chooser.set_input_files({"name": "new.txt", "mimeType": "text/plain", "buffer": b"Duplicate"})
     expect(page.get_by_role("status").filter(has_text="Could not add new.txt")).to_be_visible()
     assert (root / "Company" / "new.txt").read_bytes() == b"First"
