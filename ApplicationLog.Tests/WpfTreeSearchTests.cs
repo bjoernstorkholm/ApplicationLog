@@ -67,7 +67,7 @@ public sealed class WpfTreeSearchTests
                 bool expectPreview = savedFileVisible || !topLevel;
                 Assert.Equal(expectPreview, document.IsVisible);
                 Border uploadPane = Assert.IsType<Border>(window.FindName("CompanyUploadPane"));
-                Assert.Equal(topLevel && !savedFileVisible, uploadPane.IsVisible);
+                Assert.Equal(!savedFileVisible, uploadPane.IsVisible);
                 if (expectPreview)
                     Assert.Equal("old.txt", document.Text);
             }
@@ -126,7 +126,8 @@ public sealed class WpfTreeSearchTests
     {
         using TestDirectory fixture = new();
         using TestDirectory source = new();
-        string company = fixture.CreateFolder("Company");
+        string company = fixture.CreateFolder("Company/Jobs");
+        fixture.CreateFolder("Company/Other");
         string other = fixture.CreateFolder("Other");
         string path = source.CreateText("offer.txt", "Example offer");
 
@@ -138,10 +139,16 @@ public sealed class WpfTreeSearchTests
                 window.Show();
                 window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
                 TreeView tree = Assert.IsType<TreeView>(window.FindName("FileTree"));
-                TreeViewItem folder = FindItem(Root(tree), "Company");
+                TreeViewItem parent = FindItem(Root(tree), "Company");
+                parent.IsExpanded = true;
+                TreeViewItem sibling = FindItem(parent, "Company", "Other");
+                sibling.IsExpanded = true;
+                TreeViewItem folder = FindItem(parent, "Company", "Jobs");
                 folder.IsExpanded = true;
                 folder.IsSelected = true;
 
+                Assert.False(sibling.IsExpanded);
+                Assert.True(parent.IsExpanded);
                 Task upload = window.Dispatcher.InvokeAsync(() => window.UploadFiles([path])).Task.Unwrap();
                 DateTime deadline = DateTime.UtcNow.AddSeconds(5);
                 while (!upload.IsCompleted)
@@ -152,7 +159,7 @@ public sealed class WpfTreeSearchTests
 
                 upload.GetAwaiter().GetResult();
                 Assert.Same(folder, tree.SelectedItem);
-                Assert.Equal("offer.txt", Assert.IsType<Entry>(FindItem(folder, "Company", "offer.txt").Tag).Name);
+                Assert.Equal("offer.txt", Assert.IsType<Entry>(FindItem(folder, "Company", "Jobs", "offer.txt").Tag).Name);
                 Assert.Equal("Example offer", File.ReadAllText(Path.Combine(company, "offer.txt")));
                 Assert.Empty(Directory.GetFiles(other));
             }

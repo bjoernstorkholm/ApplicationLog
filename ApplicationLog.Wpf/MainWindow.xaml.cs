@@ -681,9 +681,9 @@ public partial class MainWindow : Window
         _updatingTree = true;
         try
         {
-            if (_searchPaths is null && ReferenceEquals(ItemsControl.ItemsControlFromItemContainer(item), _root))
+            if (ItemsControl.ItemsControlFromItemContainer(item) is TreeViewItem parent)
             {
-                foreach (TreeViewItem sibling in _root!.Items.OfType<TreeViewItem>())
+                foreach (TreeViewItem sibling in parent.Items.OfType<TreeViewItem>())
                 {
                     if (!ReferenceEquals(sibling, item))
                         sibling.IsExpanded = false;
@@ -843,7 +843,7 @@ public partial class MainWindow : Window
     private void SelectionChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
     {
         Entry? company = (e.NewValue as TreeViewItem)?.Tag as Entry;
-        bool canUpload = company is not null && company.Path != "." && IsTopFolder(company);
+        bool canUpload = company is { Folder: true } && company.Path != ".";
         CompanyUploadPane.Visibility = canUpload ? Visibility.Visible : Visibility.Collapsed;
         UploadHeading.Text = canUpload ? $"Upload files to {company!.Name}" : "";
         UploadStatus.Text = "";
@@ -902,7 +902,7 @@ public partial class MainWindow : Window
     internal async Task UploadFiles(string[] paths)
     {
         if (FileTree.SelectedItem is not TreeViewItem { Tag: Entry company } ||
-            !IsTopFolder(company) || company.Path == "." || paths.Length == 0)
+            !company.Folder || company.Path == "." || paths.Length == 0)
             return;
 
         CompanyUploadPane.IsEnabled = false;
@@ -916,7 +916,7 @@ public partial class MainWindow : Window
                 try
                 {
                     await using FileStream content = File.OpenRead(path);
-                    await _library.AddCompanyFileAsync(company.Path, name, content);
+                    await _library.AddFileAsync(company.Path, name, content);
                 }
                 catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
                 {

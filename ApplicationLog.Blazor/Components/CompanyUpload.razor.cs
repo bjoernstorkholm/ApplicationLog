@@ -28,7 +28,7 @@ public partial class CompanyUpload
                 try
                 {
                     await using Stream content = file.OpenReadStream(long.MaxValue);
-                    await Files.Library.AddCompanyFileAsync(Company, file.Name, content);
+                    await Files.Library.AddFileAsync(Company, file.Name, content);
                     added++;
                 }
                 catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException or Microsoft.JSInterop.JSException or OperationCanceledException)
