@@ -590,14 +590,17 @@ public partial class MainWindow : Window
                     selected.Focus();
                 }
 
-                if (visibleRows is { Count: > 0 } && scroll is not null)
+                if (scroll is not null)
                 {
                     FileTree.UpdateLayout();
-                    vertical = RestoredVerticalOffset(_root, scroll, visibleRows, vertical);
-                }
+                    if (visibleRows is { Count: > 0 })
+                        vertical = RestoredVerticalOffset(_root, scroll, visibleRows, vertical);
 
-                scroll?.ScrollToHorizontalOffset(horizontal);
-                scroll?.ScrollToVerticalOffset(vertical);
+                    scroll.ScrollToHorizontalOffset(horizontal);
+                    scroll.ScrollToVerticalOffset(vertical);
+                    // Apply the queued scroll commands before another watcher refresh can capture the viewport.
+                    FileTree.UpdateLayout();
+                }
 
                 return;
             }
