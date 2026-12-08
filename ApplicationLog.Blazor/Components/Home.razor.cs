@@ -30,6 +30,7 @@ public partial class Home : IAsyncDisposable
     private CancellationTokenSource? _searchDelay;
     private FileEntry[] _entries = [];
     private FileEntry? _selected;
+    private FileEntry? _uploadFolder;
     private int? _folderCount;
     private int _treeVersion;
     private int _fileRevision;
@@ -138,7 +139,7 @@ public partial class Home : IAsyncDisposable
         _expandedFolders.UnionWith(saved.ExpandedFolders ?? []);
         ReadRoot();
         ApplySearch();
-        _state.SelectedTreePath = TryDescribe(saved.SelectedTreePath)?.RelativePath;
+        SetTreeSelection(TryDescribe(saved.SelectedTreePath));
         RestoreSearchExpansion(saved.SearchExpandedFolders);
         _selected = TryDescribe(saved.PreviewPath);
         _state.PreviewPath = _selected?.RelativePath;
@@ -158,7 +159,7 @@ public partial class Home : IAsyncDisposable
 
         if (_state.SelectedTreePath is not null && TryDescribe(_state.SelectedTreePath) is null)
         {
-            _state.SelectedTreePath = null;
+            SetTreeSelection(null);
             _savePending = true;
         }
 
@@ -188,7 +189,7 @@ public partial class Home : IAsyncDisposable
         _searchDelay?.Cancel();
         ReadRoot();
         ApplySearch();
-        _state.SelectedTreePath = TryDescribe(_state.SelectedTreePath)?.RelativePath;
+        SetTreeSelection(TryDescribe(_state.SelectedTreePath));
         _selected = TryDescribe(_state.PreviewPath);
         _state.PreviewPath = _selected?.RelativePath;
         _revealTreeSelection = true;
@@ -219,6 +220,12 @@ public partial class Home : IAsyncDisposable
         {
             // Root items can still be browsed if the folder count is unavailable.
         }
+    }
+
+    private void SetTreeSelection(FileEntry? entry)
+    {
+        _state.SelectedTreePath = entry?.RelativePath;
+        _uploadFolder = entry is { IsFolder: true } ? entry : null;
     }
 
     private FileEntry? TryDescribe(string? path)
@@ -326,25 +333,20 @@ public partial class Home : IAsyncDisposable
         }
 
         SelectFolder(folder);
-        if (_searchPaths is not null)
-        {
-            if (!_searchExpandedFolders.Remove(folder.RelativePath))
-                _searchExpandedFolders.Add(folder.RelativePath);
-
-            _revealTreeSelection = true;
-            _savePending = true;
-
-            return;
-        }
-
-        if (!_expandedFolders.Remove(folder.RelativePath))
-        {
-            _expandedFolders.Add(folder.RelativePath);
-        }
+        HashSet<string> expanded = _searchPaths is null ? _expandedFolders : _searchExpandedFolders;
+        if (!expanded.Remove(folder.RelativePath))
+            ExpandFolder(expanded, folder.RelativePath);
 
         _state.ExpandedFolders = _expandedFolders.ToArray();
         _revealTreeSelection = true;
         _savePending = true;
+    }
+
+    private static void ExpandFolder(HashSet<string> expanded, string path)
+    {
+        string? parent = Path.GetDirectoryName(path);
+        expanded.RemoveWhere(other => string.Equals(Path.GetDirectoryName(other), parent, StringComparison.OrdinalIgnoreCase));
+        expanded.Add(path);
     }
 
     [JSInvokable]
@@ -359,7 +361,7 @@ public partial class Home : IAsyncDisposable
 
         if (entry.IsFolder)
         {
-            _state.SelectedTreePath = entry.RelativePath;
+            SetTreeSelection(entry);
             _savePending = true;
             if (string.IsNullOrEmpty(Path.GetDirectoryName(entry.RelativePath)))
             {
@@ -399,7 +401,7 @@ public partial class Home : IAsyncDisposable
         {
             HashSet<string> expanded = _searchPaths is null ? _expandedFolders : _searchExpandedFolders;
             if (!expanded.Remove(path))
-                expanded.Add(path);
+                ExpandFolder(expanded, path);
 
             _state.ExpandedFolders = _expandedFolders.ToArray();
             _savePending = true;
@@ -410,7 +412,7 @@ public partial class Home : IAsyncDisposable
 
     private void SelectFolder(FileEntry folder)
     {
-        _state.SelectedTreePath = folder.RelativePath;
+        SetTreeSelection(folder);
         _savePending = true;
         if (!string.IsNullOrEmpty(Path.GetDirectoryName(folder.RelativePath)))
             return;
@@ -425,7 +427,7 @@ public partial class Home : IAsyncDisposable
         }
         else
         {
-            _searchExpandedFolders.Add(folder.RelativePath);
+            ExpandFolder(_searchExpandedFolders, folder.RelativePath);
         }
 
         _focusTreeSelection = true;
@@ -437,7 +439,7 @@ public partial class Home : IAsyncDisposable
 
     private void Select(FileEntry entry)
     {
-        _state.SelectedTreePath = entry.RelativePath;
+        SetTreeSelection(entry);
         _state.PreviewPath = entry.RelativePath;
         _selected = entry;
         _openError = null;

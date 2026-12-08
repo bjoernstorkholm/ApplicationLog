@@ -11,7 +11,7 @@ from playwright.sync_api import expect, sync_playwright
 
 def verify_startup(page):
     folder = page.locator(".tree-pane-scroll").get_by_role("button", name="Company", exact=False)
-    nested = page.get_by_role("button", name="Interview", exact=False)
+    nested = page.locator('.tree-row[data-tree-path="Company/Interview"]')
     document = page.get_by_role("button", name="notes.txt", exact=False)
     for filtered in (False, True):
         if filtered:
@@ -304,6 +304,7 @@ def main():
     with TemporaryDirectory() as root:
         nested = Path(root) / "Company" / "Interview"
         nested.mkdir(parents=True)
+        (Path(root) / "Company" / "Other").mkdir()
         archive = Path(root) / "Archive"
         archive.mkdir()
         for index in range(50):
@@ -345,6 +346,16 @@ def main():
                 expect(page.get_by_role("link", name=root, exact=True)).to_be_visible()
                 verify_file_events(page, Path(root))
                 page.get_by_role("searchbox").fill("")
+                page.locator('[data-tree-path="Company"]').click()
+                first = page.locator('[data-tree-path="Company/Other"]')
+                first.click()
+                nested = page.locator('[data-tree-path="Company/Interview"]')
+                nested.click()
+                expect(first).to_have_attribute("aria-expanded", "false")
+                page.get_by_label("Choose files for Company/Interview", exact=True).set_input_files(
+                    {"name": "nested.txt", "mimeType": "text/plain", "buffer": b"nested"})
+                expect(page.get_by_text("Added 1 of 1 files.")).to_be_visible()
+                assert (Path(root) / "Company/Interview/nested.txt").read_bytes() == b"nested"
                 company = page.locator('[data-tree-path="Company"]')
                 company.click()
                 nested = page.locator('[data-tree-path="Company/Interview"]')
