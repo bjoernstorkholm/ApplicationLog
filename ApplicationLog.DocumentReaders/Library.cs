@@ -132,7 +132,15 @@ public sealed class Library(string root)
             File.Delete(target);
     }
 
-    internal async Task AddFileAsync(string folder, string name, Stream content)
+    internal Task AddFileAsync(string folder, string name, Stream content)
+    {
+        if (string.Equals(Path.GetExtension(name), ".zip", StringComparison.OrdinalIgnoreCase))
+            return ZipImport.AddAsync(ChildPath(folder, name), content);
+
+        return WriteFileAsync(folder, name, content);
+    }
+
+    internal async Task WriteFileAsync(string folder, string name, Stream content)
     {
         string destination = ChildPath(folder, name);
         string directory = Path.GetDirectoryName(destination)!;
