@@ -51,7 +51,8 @@ export function attach(dialog, dotnet) {
 
     tree.addEventListener("contextmenu", event => open(event, !event.button), options);
     tree.addEventListener("keydown", event => {
-        if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) open(event, true);
+        const shortcut = event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey && event.key === " ";
+        if (shortcut || event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) open(event, true);
     }, options);
     dialog.addEventListener("click", event => {
         if (event.target === dialog) dialog.close();

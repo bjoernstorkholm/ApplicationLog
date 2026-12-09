@@ -26,6 +26,8 @@ The app reads `C:\Users\bjoer\Documents\Applications` by default. To change the 
 - Other file types appear in the tree. Use Windows File Explorer to open them.
 - **Refresh folders** rescans the root and keeps the current document if it still exists.
 
+With a tree row focused, press **Ctrl+Space** or **Shift+F10** to open its actions in Blazor or WPF.
+
 The folder tree and document preview have separate zoom controls. Browser local storage remembers the sort order, open folders, selection, and scroll positions. Select and copy a path from either header, or click it to open the folder or document in Windows.
 
 ## WPF desktop app

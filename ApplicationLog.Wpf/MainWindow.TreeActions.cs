@@ -74,6 +74,30 @@ public partial class MainWindow
         return _entryMenu ??= CreateTreeMenu(canDelete: true);
     }
 
+    private void OpenTreeMenu(object sender, ExecutedRoutedEventArgs e)
+    {
+        if (FileTree.SelectedItem is not TreeViewItem { ContextMenu: ContextMenu menu } row || menu.IsOpen)
+            return;
+
+        menu.PlacementTarget = row;
+        menu.Placement = PlacementMode.RelativePoint;
+        if (row.Header is FrameworkElement header)
+            menu.PlacementRectangle = new Rect(header.TranslatePoint(new Point(0, header.ActualHeight), row), new Size());
+
+        menu.Closed += ClearKeyboardPlacement;
+        menu.IsOpen = true;
+        e.Handled = true;
+    }
+
+    private static void ClearKeyboardPlacement(object sender, RoutedEventArgs e)
+    {
+        ContextMenu menu = (ContextMenu)sender;
+        menu.Closed -= ClearKeyboardPlacement;
+        menu.ClearValue(ContextMenu.PlacementRectangleProperty);
+        menu.ClearValue(ContextMenu.PlacementProperty);
+        menu.ClearValue(ContextMenu.PlacementTargetProperty);
+    }
+
     private static void PositionTreeMenu(object sender, ContextMenuEventArgs e)
     {
         TreeViewItem row = (TreeViewItem)sender;

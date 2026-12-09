@@ -2,6 +2,7 @@ using System.Runtime.ExceptionServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Threading;
 using ApplicationLog.Wpf;
 using Applications;
@@ -95,6 +96,15 @@ public sealed class WpfTreeSearchTests
                 TreeViewItem company = FindItem(root, "Company");
                 company.IsExpanded = true;
                 TreeViewItem file = FindItem(company, "Company", "note.txt");
+                file.IsSelected = true;
+                file.Focus();
+                KeyBinding shortcut = tree.InputBindings.OfType<KeyBinding>()
+                    .Single(binding => binding.Key == Key.Space && binding.Modifiers == ModifierKeys.Control);
+                RoutedCommand command = Assert.IsAssignableFrom<RoutedCommand>(shortcut.Command);
+                command.Execute(null, file);
+                Assert.True(file.ContextMenu.IsOpen);
+                Assert.Same(file, file.ContextMenu.PlacementTarget);
+                file.ContextMenu.IsOpen = false;
                 foreach (TreeViewItem row in new[] { root, company, file })
                 {
                     ContextMenu menu = Assert.IsType<ContextMenu>(row.ContextMenu);

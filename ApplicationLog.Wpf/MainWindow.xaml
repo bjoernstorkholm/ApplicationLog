@@ -12,9 +12,15 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="ContextMenu">
                         <Border CornerRadius="8" BorderThickness="1" BorderBrush="#B9CBC4" Background="White" Padding="5">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
-                            </ScrollViewer>
+                            <DockPanel>
+                                <Border DockPanel.Dock="Top" Background="{StaticResource HeaderGreen}" CornerRadius="7,7,0,0"
+                                        Padding="12,7" Margin="-5,-5,-5,4">
+                                    <TextBlock Text="Tree actions" Foreground="White" FontWeight="SemiBold" />
+                                </Border>
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
+                                </ScrollViewer>
+                            </DockPanel>
                         </Border>
                     </ControlTemplate>
                 </Setter.Value>
@@ -194,7 +200,15 @@
                     <TreeView x:Name="FileTree" Background="Transparent" BorderThickness="0"
                               AutomationProperties.Name="Folders and files"
                               SelectedItemChanged="SelectionChanged" TreeViewItem.Expanded="FolderExpanded"
-                              ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.CanContentScroll="False" />
+                              ToolTip="Tree actions (Ctrl+Space or Shift+F10)"
+                              ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.CanContentScroll="False">
+                        <TreeView.InputBindings>
+                            <KeyBinding Gesture="Ctrl+Space" Command="ApplicationCommands.ContextMenu" />
+                        </TreeView.InputBindings>
+                        <TreeView.CommandBindings>
+                            <CommandBinding Command="ApplicationCommands.ContextMenu" Executed="OpenTreeMenu" />
+                        </TreeView.CommandBindings>
+                    </TreeView>
                 </DockPanel>
             </Border>
             <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch"
