@@ -296,9 +296,14 @@ def verify_tree_actions(page, root):
     dialog.get_by_role("button", name="Delete…").click()
     expect(note).to_have_count(0)
     folder.click(button="right")
-    page.once("dialog", lambda prompt: prompt.accept())
+    messages = []
+    def confirm_folder(prompt):
+        messages.append(prompt.message)
+        prompt.accept()
+    page.once("dialog", confirm_folder)
     dialog.get_by_role("button", name="Delete…").click()
     expect(folder).to_have_count(0)
+    assert messages == ["Delete folder “Meeting” and all its contents?\nCompany/Interview/Meeting"]
     assert (root / "Company" / "Interview" / "notes.txt").read_text() == "Fixture"
     tree.focus()
     tree.press("Shift+F10")

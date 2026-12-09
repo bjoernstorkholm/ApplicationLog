@@ -11,8 +11,7 @@ namespace ApplicationLog.Wpf;
 
 public partial class MainWindow
 {
-    private ContextMenu? _rootMenu;
-    private ContextMenu? _entryMenu;
+    private readonly Func<string, bool> _confirmDeletion;
 
     private void ConfigureTreeDrag(TextBlock label, Entry entry)
     {
@@ -66,14 +65,6 @@ public partial class MainWindow
         };
     }
 
-    private ContextMenu TreeMenu(Entry entry)
-    {
-        if (entry.Path == ".")
-            return _rootMenu ??= CreateTreeMenu(canDelete: false);
-
-        return _entryMenu ??= CreateTreeMenu(canDelete: true);
-    }
-
     private static void PositionTreeMenu(object sender, ContextMenuEventArgs e)
     {
         TreeViewItem row = (TreeViewItem)sender;
@@ -89,7 +80,7 @@ public partial class MainWindow
         ContextMenuService.SetPlacement(row, PlacementMode.Custom);
     }
 
-    private ContextMenu CreateTreeMenu(bool canDelete)
+    private ContextMenu CreateTreeMenu(Entry target)
     {
         ContextMenu menu = new()
         {
@@ -102,13 +93,10 @@ public partial class MainWindow
                 new(new Point(-size.Width, -size.Height), PopupPrimaryAxis.Vertical)
             ]
         };
-        Entry? targetEntry = null;
-        // WPF can release the placement target as the menu closes, before routing the click.
-        menu.Opened += (_, _) => targetEntry = (menu.PlacementTarget as TreeViewItem)?.Tag as Entry;
         AddCommand("New file…", entry => CreateTreeEntry(entry, false));
         AddCommand("New folder…", entry => CreateTreeEntry(entry, true));
         AddCommand("Add files…", ImportTreeFiles);
-        if (canDelete)
+        if (target.Path != ".")
             AddCommand("Delete…", DeleteTreeEntry).Tag = "delete";
 
         MenuItem AddCommand(string label, Func<Entry, Task> command)
@@ -116,9 +104,6 @@ public partial class MainWindow
             MenuItem item = new() { Header = label, Style = (Style)FindResource("TreeActionItem") };
             item.Click += async (_, _) =>
             {
-                if (targetEntry is not Entry target)
-                    return;
-
                 try
                 {
                     await command(target);
@@ -176,9 +161,8 @@ public partial class MainWindow
 
     private Task DeleteTreeEntry(Entry entry)
     {
-        string message = entry.Folder ? $"Delete folder {entry.Path} and all its contents?" : $"Delete file {entry.Path}?";
-        if (MessageBox.Show(this, message, "Confirm deletion", MessageBoxButton.YesNo, MessageBoxImage.Warning,
-            MessageBoxResult.No) == MessageBoxResult.Yes && SaveDraft())
+        string message = entry.DeletePrompt;
+        if (_confirmDeletion(message) && SaveDraft())
         {
             _library.DeleteEntry(entry.Path, entry.Folder);
             if (_selected is not null && (_selected.Path == entry.Path ||

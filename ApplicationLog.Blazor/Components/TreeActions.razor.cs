@@ -114,7 +114,7 @@ public partial class TreeActions : IAsyncDisposable
     private async Task Delete()
     {
         Entry target = _target!;
-        string message = target.Folder ? $"Delete folder {target.Path} and all its contents?" : $"Delete file {target.Path}?";
+        string message = target.DeletePrompt;
         if (!await JS.InvokeAsync<bool>("confirm", message))
         {
             await _module!.InvokeVoidAsync("close", _dialog);

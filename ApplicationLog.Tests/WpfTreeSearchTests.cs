@@ -79,6 +79,37 @@ public sealed class WpfTreeSearchTests
     }
 
     [Fact]
+    public void NestedFolderMenuPromptsForTheChildWhileParentIsSelected()
+    {
+        using TestDirectory fixture = new();
+        string childPath = Path.Combine("Company", "Interview");
+        fixture.CreateFolder(childPath);
+        RunOnStaThread(() =>
+        {
+            string? prompt = null;
+            MainWindow window = new(new Library(fixture.Path), null, message => { prompt = message; return false; });
+            try
+            {
+                window.Show();
+                window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                TreeView tree = Assert.IsType<TreeView>(window.FindName("FileTree"));
+                TreeViewItem parent = FindItem(Root(tree), "Company");
+                parent.IsExpanded = true;
+                parent.IsSelected = true;
+                TreeViewItem child = FindItem(parent, "Company", "Interview");
+                MenuItem delete = child.ContextMenu.Items.OfType<MenuItem>().Single(item => Equals(item.Tag, "delete"));
+                delete.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                Assert.Equal($"Delete folder “Interview” and all its contents?{Environment.NewLine}{childPath}", prompt);
+                Assert.True(Directory.Exists(Path.Combine(fixture.Path, childPath)));
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
     public void TreeActionsOfferCreationEverywhereAndDeletionOnlyBelowTheRoot()
     {
         using TestDirectory fixture = new();
