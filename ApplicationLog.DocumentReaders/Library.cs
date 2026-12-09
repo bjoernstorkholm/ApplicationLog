@@ -2,6 +2,9 @@ namespace Applications;
 
 public sealed record Entry(string Path, string Name, bool Folder, DateTime Modified)
 {
+    internal string DeletePrompt => (Folder ? $"Delete folder “{Name}” and all its contents?" : $"Delete file “{Name}”?") +
+        Environment.NewLine + Path;
+
     internal string TargetFolder => Folder ? Path : ParentPath();
 
     private string ParentPath()

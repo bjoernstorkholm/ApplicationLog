@@ -30,7 +30,7 @@ internal static class ZipImport
             }
 
             lock (PublishLock)
-                PublishArchive(original, destination, contents);
+                PublishArchive(contents, Path.GetDirectoryName(destination)!);
         }
         finally
         {
@@ -38,15 +38,13 @@ internal static class ZipImport
         }
     }
 
-    private static void PublishArchive(string original, string destination, string contents)
+    private static void PublishArchive(string contents, string folder)
     {
         List<string> addedFiles = [];
         List<string> addedFolders = [];
         try
         {
-            File.Move(original, destination);
-            addedFiles.Add(destination);
-            Publish(contents, Path.GetDirectoryName(destination)!, addedFiles, addedFolders);
+            Publish(contents, folder, addedFiles, addedFolders);
         }
         catch
         {
