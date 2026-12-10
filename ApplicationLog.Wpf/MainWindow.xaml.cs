@@ -1040,8 +1040,7 @@ public partial class MainWindow : Window
         {
             if (ReferenceEquals(path, RootPath))
             {
-                _library.Describe(".");
-                using Process? explorer = Process.Start(new ProcessStartInfo(_library.Root) { UseShellExecute = true });
+                _library.OpenFolderOnDesktop(".");
 
                 return;
             }

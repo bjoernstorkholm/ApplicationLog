@@ -13,21 +13,32 @@ public partial class MainWindow
 {
     private readonly Func<string, bool> _confirmDeletion;
 
+    private const string TreeFileFormat = "ApplicationLog.TreeFile";
+
+    internal DataObject CreateFileDragData(string path)
+    {
+        string source = _library.ResolveDragFile(path);
+        DataObject data = new(TreeFileFormat, path);
+        data.SetData(DataFormats.FileDrop, new[] { source });
+
+        return data;
+    }
+
     private void ConfigureTreeDrag(TextBlock label, Entry entry)
     {
-        const string format = "ApplicationLog.TreeFile";
+
         if (entry.Folder)
         {
             label.AllowDrop = true;
             label.DragOver += (_, e) =>
             {
-                e.Effects = e.Data.GetDataPresent(format) ? DragDropEffects.Move : DragDropEffects.None;
+                e.Effects = e.Data.GetDataPresent(TreeFileFormat) ? DragDropEffects.Move : DragDropEffects.None;
                 e.Handled = true;
             };
             label.Drop += (_, e) =>
             {
                 e.Handled = true;
-                if (e.Data.GetData(format) is not string path || !SaveDraft())
+                if (e.Data.GetData(TreeFileFormat) is not string path || !SaveDraft())
                     return;
 
                 try
@@ -56,7 +67,14 @@ public partial class MainWindow
                 return;
 
             start = null;
-            DragDrop.DoDragDrop(label, new DataObject(format, entry.Path), DragDropEffects.Move);
+            try
+            {
+                DragDrop.DoDragDrop(label, CreateFileDragData(entry.Path), DragDropEffects.Copy | DragDropEffects.Move);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                MessageBox.Show(this, ex.Message, "Drag file", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         };
         label.MouseLeave += (_, e) =>
         {
@@ -120,6 +138,12 @@ public partial class MainWindow
         AddCommand("New file…", entry => CreateTreeEntry(entry, false));
         AddCommand("New folder…", entry => CreateTreeEntry(entry, true));
         AddCommand("Add files…", ImportTreeFiles);
+        AddCommand("Open folder in File Explorer", entry =>
+        {
+            _library.OpenFolderOnDesktop(entry.TargetFolder);
+
+            return Task.CompletedTask;
+        });
         if (target.Path != ".")
             AddCommand("Delete…", DeleteTreeEntry).Tag = "delete";
 
@@ -132,7 +156,7 @@ public partial class MainWindow
                 {
                     await command(target);
                 }
-                catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
+                catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
                 {
                     MessageBox.Show(this, ex.Message, "File tree", MessageBoxButton.OK, MessageBoxImage.Warning);
                 }

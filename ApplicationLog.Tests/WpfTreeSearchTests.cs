@@ -136,6 +136,14 @@ public sealed class WpfTreeSearchTests
                 Assert.True(file.ContextMenu.IsOpen);
                 Assert.Same(file, file.ContextMenu.PlacementTarget);
                 file.ContextMenu.IsOpen = false;
+
+                string note = Path.Combine("Company", "note.txt");
+                DataObject drag = window.CreateFileDragData(note);
+                Assert.Equal(note, drag.GetData("ApplicationLog.TreeFile"));
+                string dropped = Assert.Single(Assert.IsType<string[]>(drag.GetData(DataFormats.FileDrop)));
+                Assert.Equal(Path.Combine(fixture.Path, note), dropped);
+                Assert.Equal("Example", File.ReadAllText(dropped));
+                Assert.Throws<FileNotFoundException>(() => window.CreateFileDragData("Company"));
                 foreach (TreeViewItem row in new[] { root, company, file })
                 {
                     ContextMenu menu = Assert.IsType<ContextMenu>(row.ContextMenu);
@@ -151,6 +159,7 @@ public sealed class WpfTreeSearchTests
                     Assert.Contains("New file…", commands);
                     Assert.Contains("New folder…", commands);
                     Assert.Contains("Add files…", commands);
+                    Assert.Contains("Open folder in File Explorer", commands);
                     Assert.Equal(row != root, commands.Contains("Delete…"));
                     menu.IsOpen = false;
                 }

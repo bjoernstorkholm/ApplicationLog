@@ -23,8 +23,11 @@ export function attach(dialog, dotnet) {
     tree.addEventListener("dragstart", event => {
         source = event.target.closest(".file[draggable=true]")?.dataset.treePath;
         if (source) {
-            event.dataTransfer.setData("text/plain", source);
-            event.dataTransfer.effectAllowed = "move";
+            const filename = source.split(/[\\/]/).pop();
+            const download = new URL("download", document.baseURI);
+            download.searchParams.set("path", source);
+            event.dataTransfer.setData("DownloadURL", `application/octet-stream:${filename}:${download.href}`);
+            event.dataTransfer.effectAllowed = "copyMove";
         }
     }, options);
     tree.addEventListener("dragend", () => { source = null; }, options);
