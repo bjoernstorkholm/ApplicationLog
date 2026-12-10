@@ -76,6 +76,15 @@ public sealed class Library(string root)
             AttributesToSkip = FileAttributes.ReparsePoint
         }).Count();
 
+    internal string ResolveDragFile(string path)
+    {
+        string source = Resolve(path);
+        if (!File.Exists(source))
+            throw new FileNotFoundException();
+
+        return source;
+    }
+
     public FileStream Open(string path) =>
         new(Resolve(path), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
 

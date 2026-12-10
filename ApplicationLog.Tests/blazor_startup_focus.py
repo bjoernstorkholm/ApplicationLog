@@ -375,11 +375,19 @@ def main():
                 original.write_text("move fixture")
                 parent_file = page.locator('[data-tree-path="Company/move-me.txt"]')
                 child_file = page.locator('[data-tree-path="Company/Interview/move-me.txt"]')
+                page.evaluate("""() => document.addEventListener("dragstart", event => {
+                    window.exportedFile = event.dataTransfer.getData("DownloadURL");
+                }, {once: true})""")
                 parent_file.drag_to(nested)
                 expect(child_file).to_be_visible()
                 child_file.drag_to(company)
                 expect(parent_file).to_be_visible()
                 assert original.read_text() == "move fixture"
+                mime, name, url = page.evaluate("window.exportedFile").split(":", 2)
+                assert (mime, name) == ("application/octet-stream", "move-me.txt")
+                download = page.request.get(url)
+                assert download.ok and download.body() == b"move fixture"
+                assert "attachment;" in download.headers["content-disposition"]
                 nested.click()
                 verify_tree_actions(page, Path(root))
                 verify_folder_focus_after_reorder(page, Path(root))

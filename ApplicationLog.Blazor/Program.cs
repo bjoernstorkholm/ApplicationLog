@@ -59,5 +59,18 @@ app.MapGet("/preview", (string path, ApplicationFiles files) =>
         return Results.NotFound();
     }
 });
+app.MapGet("/download", (string path, ApplicationFiles files) =>
+{
+    try
+    {
+        string file = files.ResolveFile(path);
+
+        return Results.File(file, "application/octet-stream", fileDownloadName: Path.GetFileName(file));
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+    {
+        return Results.NotFound();
+    }
+});
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 app.Run();
