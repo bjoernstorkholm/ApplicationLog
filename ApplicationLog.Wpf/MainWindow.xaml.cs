@@ -47,9 +47,11 @@ public partial class MainWindow : Window
     {
     }
 
-    internal MainWindow(Library library, string? sessionPath)
+    internal MainWindow(Library library, string? sessionPath, Func<string, bool>? confirmDeletion = null)
     {
         _library = library;
+        _confirmDeletion = confirmDeletion ?? (message => MessageBox.Show(this, message, "Confirm deletion",
+            MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes);
         _sessionPath = sessionPath;
         InitializeComponent();
         FileTree.SizeChanged += (_, _) => RevealSelectedTreeRow();
@@ -644,7 +646,7 @@ public partial class MainWindow : Window
         {
             FontWeight = entry.Folder ? FontWeights.SemiBold : FontWeights.Normal
         });
-        TreeViewItem item = new TreeViewItem { Header = label, Tag = entry, ContextMenu = TreeMenu(entry) };
+        TreeViewItem item = new TreeViewItem { Header = label, Tag = entry, ContextMenu = CreateTreeMenu(entry) };
         item.ContextMenuOpening += PositionTreeMenu;
         if (entry.Folder)
         {
@@ -1038,8 +1040,7 @@ public partial class MainWindow : Window
         {
             if (ReferenceEquals(path, RootPath))
             {
-                _library.Describe(".");
-                using Process? explorer = Process.Start(new ProcessStartInfo(_library.Root) { UseShellExecute = true });
+                _library.OpenFolderOnDesktop(".");
 
                 return;
             }

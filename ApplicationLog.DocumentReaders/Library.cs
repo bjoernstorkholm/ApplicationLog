@@ -2,6 +2,9 @@ namespace Applications;
 
 public sealed record Entry(string Path, string Name, bool Folder, DateTime Modified)
 {
+    internal string DeletePrompt => (Folder ? $"Delete folder “{Name}” and all its contents?" : $"Delete file “{Name}”?") +
+        Environment.NewLine + Path;
+
     internal string TargetFolder => Folder ? Path : ParentPath();
 
     private string ParentPath()
@@ -75,6 +78,37 @@ public sealed class Library(string root)
             RecurseSubdirectories = true,
             AttributesToSkip = FileAttributes.ReparsePoint
         }).Count();
+
+    internal string ResolveFolder(string path)
+    {
+        string folder = Resolve(path);
+        if (!Directory.Exists(folder))
+            throw new DirectoryNotFoundException();
+
+        return folder;
+    }
+
+    internal void OpenFolderOnDesktop(string path)
+    {
+        if (!OperatingSystem.IsWindows())
+            throw new InvalidOperationException("Opening folders in File Explorer is available on Windows.");
+
+        string folder = ResolveFolder(path);
+        using System.Diagnostics.Process? explorer = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder)
+        {
+            UseShellExecute = true,
+            Verb = "open"
+        });
+    }
+
+    internal string ResolveDragFile(string path)
+    {
+        string source = Resolve(path);
+        if (!File.Exists(source))
+            throw new FileNotFoundException();
+
+        return source;
+    }
 
     public FileStream Open(string path) =>
         new(Resolve(path), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);

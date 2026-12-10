@@ -59,7 +59,7 @@
                 <p class="message error" role="status">@_folderOpenError</p>
             }
         </div>
-        <div class="tree-pane-scroll" data-file-revision="@_fileRevision" @ref="_tree" tabindex="0" aria-label="File tree">
+        <div class="tree-pane-scroll" data-file-revision="@_fileRevision" @ref="_tree" tabindex="0" aria-label="File tree" aria-keyshortcuts="Control+Space Shift+F10" title="Tree actions (Ctrl+Space or Shift+F10)">
             @if (_rootError is not null)
             {
                 <p class="message" role="status">@_rootError</p>

@@ -23,8 +23,11 @@ export function attach(dialog, dotnet) {
     tree.addEventListener("dragstart", event => {
         source = event.target.closest(".file[draggable=true]")?.dataset.treePath;
         if (source) {
-            event.dataTransfer.setData("text/plain", source);
-            event.dataTransfer.effectAllowed = "move";
+            const filename = source.split(/[\\/]/).pop();
+            const download = new URL("download", document.baseURI);
+            download.searchParams.set("path", source);
+            event.dataTransfer.setData("DownloadURL", `application/octet-stream:${filename}:${download.href}`);
+            event.dataTransfer.effectAllowed = "copyMove";
         }
     }, options);
     tree.addEventListener("dragend", () => { source = null; }, options);
@@ -51,7 +54,8 @@ export function attach(dialog, dotnet) {
 
     tree.addEventListener("contextmenu", event => open(event, !event.button), options);
     tree.addEventListener("keydown", event => {
-        if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) open(event, true);
+        const shortcut = event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey && event.key === " ";
+        if (shortcut || event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) open(event, true);
     }, options);
     dialog.addEventListener("click", event => {
         if (event.target === dialog) dialog.close();

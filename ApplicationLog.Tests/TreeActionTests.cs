@@ -5,6 +5,22 @@ namespace ApplicationLog.Tests;
 public sealed class TreeActionTests
 {
     [Fact]
+    public void ExplorerResolvesTheInvokedFolderOrFilesParent()
+    {
+        using TestDirectory fixture = new();
+        string nested = Path.Combine("Company", "Jobs");
+        string folder = fixture.CreateFolder(nested);
+        string note = Path.Combine(nested, "note.txt");
+        fixture.CreateText(note, "Fixture");
+        Library library = new(fixture.Path);
+        Assert.Equal(fixture.Path, library.ResolveFolder(library.Describe(".").TargetFolder));
+        Assert.Equal(folder, library.ResolveFolder(library.Describe(nested).TargetFolder));
+        Assert.Equal(folder, library.ResolveFolder(library.Describe(note).TargetFolder));
+        Assert.Throws<DirectoryNotFoundException>(() => library.ResolveFolder(note));
+        Assert.Throws<ArgumentException>(() => library.ResolveFolder(".."));
+    }
+
+    [Fact]
     public void FilesMoveBetweenParentAndChildWithoutReplacingExistingFiles()
     {
         using TestDirectory fixture = new();

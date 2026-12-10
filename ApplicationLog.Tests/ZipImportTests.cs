@@ -6,17 +6,28 @@ namespace ApplicationLog.Tests;
 public sealed class ZipImportTests
 {
     [Fact]
-    public async Task ImportsOriginalArchiveNestedFilesAndEmptyFolders()
+    public async Task ImportsOnlyNestedFilesAndEmptyFolders()
     {
         using TestDirectory fixture = new();
         string folder = fixture.CreateFolder("Company");
         fixture.CreateText("Company/nested/keep.txt", "keep");
         using MemoryStream archive = Archive("nested/note.txt", "empty/");
         await new Library(fixture.Path).AddCompanyFileAsync("Company", "files.ZIP", archive);
-        Assert.Equal(archive.ToArray(), File.ReadAllBytes(Path.Combine(folder, "files.ZIP")));
+        Assert.False(File.Exists(Path.Combine(folder, "files.ZIP")));
         Assert.Equal("nested/note.txt", File.ReadAllText(Path.Combine(folder, "nested", "note.txt")));
         Assert.True(Directory.Exists(Path.Combine(folder, "empty")));
         Assert.Equal("keep", File.ReadAllText(Path.Combine(folder, "nested", "keep.txt")));
+    }
+
+    [Fact]
+    public async Task ExistingFileWithArchiveNameIsPreserved()
+    {
+        using TestDirectory fixture = new();
+        string existing = fixture.CreateText("Company/files.zip", "existing");
+        using MemoryStream archive = Archive("offer.txt");
+        await new Library(fixture.Path).AddCompanyFileAsync("Company", "files.zip", archive);
+        Assert.Equal("existing", File.ReadAllText(existing));
+        Assert.Equal("offer.txt", File.ReadAllText(Path.Combine(fixture.Path, "Company", "offer.txt")));
     }
 
     [Theory]

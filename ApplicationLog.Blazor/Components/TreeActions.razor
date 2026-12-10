@@ -5,6 +5,7 @@
     <button @onclick="() => Create(false)">New file…</button>
     <button @onclick="() => Create(true)">New folder…</button>
     <label class="tree-import">Add files…<InputFile multiple OnChange="Import" aria-label="Add files" /></label>
+    <button @onclick="OpenFolder">Open folder in File Explorer</button>
     @if (_target is { Path: not "." })
     {
         <button class="delete-entry" @onclick="Delete">Delete…</button>

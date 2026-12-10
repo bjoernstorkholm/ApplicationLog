@@ -131,7 +131,8 @@ def verify_company_upload(page, root):
     with zipfile.ZipFile(archive, "w") as zip_file:
         zip_file.writestr("nested/offer.txt", "Example offer")
     chooser.set_input_files({"name": "documents.zip", "mimeType": "application/zip", "buffer": archive.getvalue()})
-    expect(page.get_by_role("button", name="documents.zip", exact=False)).to_be_visible()
+    expect(page.get_by_role("status").filter(has_text="Added 1 of 1")).to_be_visible()
+    assert not (root / "Company/documents.zip").exists()
     assert (root / "Company/nested/offer.txt").read_text() == "Example offer"
     chooser.set_input_files({"name": "new.txt", "mimeType": "text/plain", "buffer": b"Duplicate"})
     expect(page.get_by_role("status").filter(has_text="Could not add new.txt")).to_be_visible()
@@ -219,15 +220,15 @@ def verify_folder_focus_after_reorder(page, root):
     company.click()
     expect(company).to_have_attribute("aria-pressed", "true")
     tree = page.locator(".tree-pane-scroll")
-    tree.evaluate("element => element.scrollTop = 320")
-    # Keep track of what the user is reading, including a partially clipped row.
-    anchor = tree.evaluate("""tree => {
+    # Anchor a stationary sibling. A child of Company moves together with its parent.
+    anchor_row = tree.locator('[data-tree-path="Sorted-0"]')
+    anchor = anchor_row.evaluate("""row => {
+        const tree = row.closest(".tree-pane-scroll");
         const top = tree.getBoundingClientRect().top + tree.clientTop;
-        const row = [...tree.querySelectorAll(".tree-row")].find(r => r.getBoundingClientRect().bottom > top);
+        tree.scrollTop += row.getBoundingClientRect().top - top + 8;
         return {path: row.dataset.treePath, y: row.getBoundingClientRect().top - top};
     }""")
-    anchor_row = tree.locator(f'[data-tree-path="{anchor["path"]}"]')
-    assert tree.evaluate("element => element.scrollTop") > 0
+    assert -10 <= anchor["y"] < 0
 
     def expect_position():
         page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
@@ -268,6 +269,11 @@ def verify_tree_actions(page, root):
     target = tree.locator('[data-tree-path="Company/Interview"]')
     dialog = page.get_by_role("dialog", name="Tree actions")
     target.click(button="right")
+    expect(dialog.get_by_role("button", name="Open folder in File Explorer")).to_be_visible()
+    if os.name != "nt":
+        dialog.get_by_role("button", name="Open folder in File Explorer").click()
+        expect(page.get_by_role("alert")).to_have_text("Opening folders in File Explorer is available on Windows.")
+        target.click(button="right")
     page.once("dialog", lambda prompt: prompt.accept("Meeting"))
     dialog.get_by_role("button", name="New folder…").click()
     expect(dialog).to_be_hidden()
@@ -275,7 +281,9 @@ def verify_tree_actions(page, root):
     target.click()
     folder = tree.locator('[data-tree-path="Company/Interview/Meeting"]')
     folder.focus()
-    folder.press("Shift+F10")
+    folder.press("Control+Space")
+    expect(dialog.locator("strong")).to_have_text("Meeting")
+    expect(dialog.locator("strong")).to_have_css("background-color", "rgb(22, 44, 42)")
     page.once("dialog", lambda prompt: prompt.accept("notes.txt"))
     dialog.get_by_role("button", name="New file…").click()
     expect(dialog).to_be_hidden()
@@ -296,9 +304,14 @@ def verify_tree_actions(page, root):
     dialog.get_by_role("button", name="Delete…").click()
     expect(note).to_have_count(0)
     folder.click(button="right")
-    page.once("dialog", lambda prompt: prompt.accept())
+    messages = []
+    def confirm_folder(prompt):
+        messages.append(prompt.message)
+        prompt.accept()
+    page.once("dialog", confirm_folder)
     dialog.get_by_role("button", name="Delete…").click()
     expect(folder).to_have_count(0)
+    assert messages == ["Delete folder “Meeting” and all its contents?\nCompany/Interview/Meeting"]
     assert (root / "Company" / "Interview" / "notes.txt").read_text() == "Fixture"
     tree.focus()
     tree.press("Shift+F10")
@@ -375,11 +388,19 @@ def main():
                 original.write_text("move fixture")
                 parent_file = page.locator('[data-tree-path="Company/move-me.txt"]')
                 child_file = page.locator('[data-tree-path="Company/Interview/move-me.txt"]')
+                page.evaluate("""() => document.addEventListener("dragstart", event => {
+                    window.exportedFile = event.dataTransfer.getData("DownloadURL");
+                }, {once: true})""")
                 parent_file.drag_to(nested)
                 expect(child_file).to_be_visible()
                 child_file.drag_to(company)
                 expect(parent_file).to_be_visible()
                 assert original.read_text() == "move fixture"
+                mime, name, url = page.evaluate("window.exportedFile").split(":", 2)
+                assert (mime, name) == ("application/octet-stream", "move-me.txt")
+                download = page.request.get(url)
+                assert download.ok and download.body() == b"move fixture"
+                assert "attachment;" in download.headers["content-disposition"]
                 nested.click()
                 verify_tree_actions(page, Path(root))
                 verify_folder_focus_after_reorder(page, Path(root))

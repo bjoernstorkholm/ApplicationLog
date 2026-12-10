@@ -271,10 +271,11 @@ h1, h2, h3, p { margin: 0; }
 .tree-actions::backdrop { background: transparent; }
 .tree-actions[open] { display: grid; }
 .tree-actions strong {
-    padding: .35rem .7rem .5rem;
-    margin-bottom: .2rem;
-    border-bottom: 1px solid #e0e9e4;
-    color: #48635b;
+    padding: .55rem .85rem;
+    margin: -.35rem -.35rem .2rem;
+    border-radius: .6rem .6rem 0 0;
+    background: #162c2a;
+    color: white;
     font-size: .85rem;
     overflow-wrap: anywhere;
 }

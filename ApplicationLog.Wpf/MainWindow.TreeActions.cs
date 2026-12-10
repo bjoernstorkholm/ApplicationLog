@@ -11,24 +11,34 @@ namespace ApplicationLog.Wpf;
 
 public partial class MainWindow
 {
-    private ContextMenu? _rootMenu;
-    private ContextMenu? _entryMenu;
+    private readonly Func<string, bool> _confirmDeletion;
+
+    private const string TreeFileFormat = "ApplicationLog.TreeFile";
+
+    internal DataObject CreateFileDragData(string path)
+    {
+        string source = _library.ResolveDragFile(path);
+        DataObject data = new(TreeFileFormat, path);
+        data.SetData(DataFormats.FileDrop, new[] { source });
+
+        return data;
+    }
 
     private void ConfigureTreeDrag(TextBlock label, Entry entry)
     {
-        const string format = "ApplicationLog.TreeFile";
+
         if (entry.Folder)
         {
             label.AllowDrop = true;
             label.DragOver += (_, e) =>
             {
-                e.Effects = e.Data.GetDataPresent(format) ? DragDropEffects.Move : DragDropEffects.None;
+                e.Effects = e.Data.GetDataPresent(TreeFileFormat) ? DragDropEffects.Move : DragDropEffects.None;
                 e.Handled = true;
             };
             label.Drop += (_, e) =>
             {
                 e.Handled = true;
-                if (e.Data.GetData(format) is not string path || !SaveDraft())
+                if (e.Data.GetData(TreeFileFormat) is not string path || !SaveDraft())
                     return;
 
                 try
@@ -57,7 +67,14 @@ public partial class MainWindow
                 return;
 
             start = null;
-            DragDrop.DoDragDrop(label, new DataObject(format, entry.Path), DragDropEffects.Move);
+            try
+            {
+                DragDrop.DoDragDrop(label, CreateFileDragData(entry.Path), DragDropEffects.Copy | DragDropEffects.Move);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                MessageBox.Show(this, ex.Message, "Drag file", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         };
         label.MouseLeave += (_, e) =>
         {
@@ -66,12 +83,28 @@ public partial class MainWindow
         };
     }
 
-    private ContextMenu TreeMenu(Entry entry)
+    private void OpenTreeMenu(object sender, ExecutedRoutedEventArgs e)
     {
-        if (entry.Path == ".")
-            return _rootMenu ??= CreateTreeMenu(canDelete: false);
+        if (FileTree.SelectedItem is not TreeViewItem { ContextMenu: ContextMenu menu } row || menu.IsOpen)
+            return;
 
-        return _entryMenu ??= CreateTreeMenu(canDelete: true);
+        menu.PlacementTarget = row;
+        menu.Placement = PlacementMode.RelativePoint;
+        if (row.Header is FrameworkElement header)
+            menu.PlacementRectangle = new Rect(header.TranslatePoint(new Point(0, header.ActualHeight), row), new Size());
+
+        menu.Closed += ClearKeyboardPlacement;
+        menu.IsOpen = true;
+        e.Handled = true;
+    }
+
+    private static void ClearKeyboardPlacement(object sender, RoutedEventArgs e)
+    {
+        ContextMenu menu = (ContextMenu)sender;
+        menu.Closed -= ClearKeyboardPlacement;
+        menu.ClearValue(ContextMenu.PlacementRectangleProperty);
+        menu.ClearValue(ContextMenu.PlacementProperty);
+        menu.ClearValue(ContextMenu.PlacementTargetProperty);
     }
 
     private static void PositionTreeMenu(object sender, ContextMenuEventArgs e)
@@ -89,7 +122,7 @@ public partial class MainWindow
         ContextMenuService.SetPlacement(row, PlacementMode.Custom);
     }
 
-    private ContextMenu CreateTreeMenu(bool canDelete)
+    private ContextMenu CreateTreeMenu(Entry target)
     {
         ContextMenu menu = new()
         {
@@ -102,13 +135,16 @@ public partial class MainWindow
                 new(new Point(-size.Width, -size.Height), PopupPrimaryAxis.Vertical)
             ]
         };
-        Entry? targetEntry = null;
-        // WPF can release the placement target as the menu closes, before routing the click.
-        menu.Opened += (_, _) => targetEntry = (menu.PlacementTarget as TreeViewItem)?.Tag as Entry;
         AddCommand("New file…", entry => CreateTreeEntry(entry, false));
         AddCommand("New folder…", entry => CreateTreeEntry(entry, true));
         AddCommand("Add files…", ImportTreeFiles);
-        if (canDelete)
+        AddCommand("Open folder in File Explorer", entry =>
+        {
+            _library.OpenFolderOnDesktop(entry.TargetFolder);
+
+            return Task.CompletedTask;
+        });
+        if (target.Path != ".")
             AddCommand("Delete…", DeleteTreeEntry).Tag = "delete";
 
         MenuItem AddCommand(string label, Func<Entry, Task> command)
@@ -116,14 +152,11 @@ public partial class MainWindow
             MenuItem item = new() { Header = label, Style = (Style)FindResource("TreeActionItem") };
             item.Click += async (_, _) =>
             {
-                if (targetEntry is not Entry target)
-                    return;
-
                 try
                 {
                     await command(target);
                 }
-                catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
+                catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
                 {
                     MessageBox.Show(this, ex.Message, "File tree", MessageBoxButton.OK, MessageBoxImage.Warning);
                 }
@@ -176,9 +209,8 @@ public partial class MainWindow
 
     private Task DeleteTreeEntry(Entry entry)
     {
-        string message = entry.Folder ? $"Delete folder {entry.Path} and all its contents?" : $"Delete file {entry.Path}?";
-        if (MessageBox.Show(this, message, "Confirm deletion", MessageBoxButton.YesNo, MessageBoxImage.Warning,
-            MessageBoxResult.No) == MessageBoxResult.Yes && SaveDraft())
+        string message = entry.DeletePrompt;
+        if (_confirmDeletion(message) && SaveDraft())
         {
             _library.DeleteEntry(entry.Path, entry.Folder);
             if (_selected is not null && (_selected.Path == entry.Path ||

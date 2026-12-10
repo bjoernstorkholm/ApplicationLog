@@ -69,21 +69,7 @@ public sealed class ApplicationFiles(string root)
             Path.GetRelativePath(Root, path), isFolder, modified);
     }
 
-    public void OpenRootOnDesktop()
-    {
-        if (!OperatingSystem.IsWindows())
-            throw new InvalidOperationException("Opening folders in File Explorer is available on Windows.");
-
-        string path = Resolve("");
-        if ((File.GetAttributes(path) & FileAttributes.Directory) == 0)
-            throw new DirectoryNotFoundException();
-
-        using Process? process = Process.Start(new ProcessStartInfo(path)
-        {
-            UseShellExecute = true,
-            Verb = "open"
-        });
-    }
+    public void OpenRootOnDesktop() => Library.OpenFolderOnDesktop(".");
 
     internal static string PreviewUrl(string relativePath) =>
         "preview?path=" + Uri.EscapeDataString(relativePath);

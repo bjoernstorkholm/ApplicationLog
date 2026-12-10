@@ -63,6 +63,20 @@ public partial class TreeActions : IAsyncDisposable
         StateHasChanged();
     }
 
+    private async Task OpenFolder()
+    {
+        try
+        {
+            Files.Library.OpenFolderOnDesktop(_target!.TargetFolder);
+        }
+        catch (Exception ex) when (IsFileError(ex) || ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            _error = ex.Message;
+        }
+
+        await _module!.InvokeVoidAsync("close", _dialog);
+    }
+
     private async Task Create(bool folder)
     {
         string destination = _target!.TargetFolder;
@@ -114,7 +128,7 @@ public partial class TreeActions : IAsyncDisposable
     private async Task Delete()
     {
         Entry target = _target!;
-        string message = target.Folder ? $"Delete folder {target.Path} and all its contents?" : $"Delete file {target.Path}?";
+        string message = target.DeletePrompt;
         if (!await JS.InvokeAsync<bool>("confirm", message))
         {
             await _module!.InvokeVoidAsync("close", _dialog);
