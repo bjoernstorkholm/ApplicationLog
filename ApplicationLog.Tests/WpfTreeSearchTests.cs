@@ -110,6 +110,7 @@ public sealed class WpfTreeSearchTests
                     Assert.Contains("New file…", commands);
                     Assert.Contains("New folder…", commands);
                     Assert.Contains("Add files…", commands);
+                    Assert.Contains("Open folder in File Explorer", commands);
                     Assert.Equal(row != root, commands.Contains("Delete…"));
                     menu.IsOpen = false;
                 }

@@ -268,6 +268,11 @@ def verify_tree_actions(page, root):
     target = tree.locator('[data-tree-path="Company/Interview"]')
     dialog = page.get_by_role("dialog", name="Tree actions")
     target.click(button="right")
+    expect(dialog.get_by_role("button", name="Open folder in File Explorer")).to_be_visible()
+    if os.name != "nt":
+        dialog.get_by_role("button", name="Open folder in File Explorer").click()
+        expect(page.get_by_role("alert")).to_have_text("Opening folders in File Explorer is available on Windows.")
+        target.click(button="right")
     page.once("dialog", lambda prompt: prompt.accept("Meeting"))
     dialog.get_by_role("button", name="New folder…").click()
     expect(dialog).to_be_hidden()

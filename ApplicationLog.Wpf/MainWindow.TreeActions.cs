@@ -108,6 +108,12 @@ public partial class MainWindow
         AddCommand("New file…", entry => CreateTreeEntry(entry, false));
         AddCommand("New folder…", entry => CreateTreeEntry(entry, true));
         AddCommand("Add files…", ImportTreeFiles);
+        AddCommand("Open folder in File Explorer", entry =>
+        {
+            _library.OpenFolderOnDesktop(entry.TargetFolder);
+
+            return Task.CompletedTask;
+        });
         if (canDelete)
             AddCommand("Delete…", DeleteTreeEntry).Tag = "delete";
 
@@ -123,7 +129,7 @@ public partial class MainWindow
                 {
                     await command(target);
                 }
-                catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
+                catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
                 {
                     MessageBox.Show(this, ex.Message, "File tree", MessageBoxButton.OK, MessageBoxImage.Warning);
                 }

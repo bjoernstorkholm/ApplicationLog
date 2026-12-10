@@ -63,6 +63,20 @@ public partial class TreeActions : IAsyncDisposable
         StateHasChanged();
     }
 
+    private async Task OpenFolder()
+    {
+        try
+        {
+            Files.Library.OpenFolderOnDesktop(_target!.TargetFolder);
+        }
+        catch (Exception ex) when (IsFileError(ex) || ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            _error = ex.Message;
+        }
+
+        await _module!.InvokeVoidAsync("close", _dialog);
+    }
+
     private async Task Create(bool folder)
     {
         string destination = _target!.TargetFolder;
