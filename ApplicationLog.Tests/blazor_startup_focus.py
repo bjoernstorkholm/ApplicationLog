@@ -219,15 +219,15 @@ def verify_folder_focus_after_reorder(page, root):
     company.click()
     expect(company).to_have_attribute("aria-pressed", "true")
     tree = page.locator(".tree-pane-scroll")
-    tree.evaluate("element => element.scrollTop = 320")
-    # Keep track of what the user is reading, including a partially clipped row.
-    anchor = tree.evaluate("""tree => {
+    # Anchor a stationary sibling. A child of Company moves together with its parent.
+    anchor_row = tree.locator('[data-tree-path="Sorted-0"]')
+    anchor = anchor_row.evaluate("""row => {
+        const tree = row.closest(".tree-pane-scroll");
         const top = tree.getBoundingClientRect().top + tree.clientTop;
-        const row = [...tree.querySelectorAll(".tree-row")].find(r => r.getBoundingClientRect().bottom > top);
+        tree.scrollTop += row.getBoundingClientRect().top - top + 8;
         return {path: row.dataset.treePath, y: row.getBoundingClientRect().top - top};
     }""")
-    anchor_row = tree.locator(f'[data-tree-path="{anchor["path"]}"]')
-    assert tree.evaluate("element => element.scrollTop") > 0
+    assert -10 <= anchor["y"] < 0
 
     def expect_position():
         page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
