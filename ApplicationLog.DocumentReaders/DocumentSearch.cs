@@ -12,6 +12,12 @@ internal static class DocumentSearch
     internal static IEnumerable<string> Lines(Library library, string path)
     {
         using FileStream stream = library.Open(path);
+        foreach (string line in Lines(stream, path))
+            yield return line;
+    }
+
+    private static IEnumerable<string> Lines(FileStream stream, string path)
+    {
         switch (Path.GetExtension(path).ToLowerInvariant())
         {
             case ".pdf":
@@ -46,19 +52,56 @@ internal static class DocumentSearch
         }
     }
 
-    internal static bool Contains(Library library, string path, string query)
+    internal static bool Contains(Library library, string path, string query, CancellationToken token)
     {
         if (!Supports(path))
             return false;
 
+        bool matched = false;
         try
         {
-            return Lines(library, path).Any(line => line.Contains(query, StringComparison.OrdinalIgnoreCase));
+            token.ThrowIfCancellationRequested();
+            using FileStream stream = library.Open(path);
+            FileInfo file = new(stream.Name);
+            long length = stream.Length;
+            DateTime modified = File.GetLastWriteTimeUtc(stream.SafeFileHandle);
+            string[]? cached = DocumentTextCache.Get(stream.Name, length, modified);
+            if (cached is not null)
+            {
+                foreach (string line in cached)
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (line.Contains(query, StringComparison.OrdinalIgnoreCase))
+                        return true;
+                }
+
+                return false;
+            }
+
+            List<string>? lines = new();
+            long size = 128 + 2L * stream.Name.Length;
+            foreach (string line in Lines(stream, path))
+            {
+                token.ThrowIfCancellationRequested();
+                matched = matched || line.Contains(query, StringComparison.OrdinalIgnoreCase);
+                size += 40 + 2L * line.Length;
+                if (size > DocumentTextCache.MaxDocumentBytes)
+                    lines = null;
+                lines?.Add(line);
+                if (matched && lines is null)
+                    return true;
+            }
+
+            token.ThrowIfCancellationRequested();
+            if (lines is not null && file.Exists && length == file.Length && modified == file.LastWriteTimeUtc)
+                DocumentTextCache.Store(file.FullName, length, modified, lines.ToArray(), size);
+
+            return matched;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException and not OperationCanceledException)
         {
-            // A locked, malformed or encrypted document must not hide other results.
-            return false;
+            // Keep a match found before a later part of the document failed to read.
+            return matched;
         }
     }
 

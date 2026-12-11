@@ -11,6 +11,7 @@ public static class DirectoryNameSearch
         if (name.Length == 0 && freeText.Length == 0)
             return matches;
 
+        cancellationToken.ThrowIfCancellationRequested();
         EnumerationOptions options = new() { AttributesToSkip = FileAttributes.ReparsePoint };
         Stack<(DirectoryInfo Folder, bool IncludeContents)> pending = new();
         pending.Push((new DirectoryInfo(root), false));
@@ -27,7 +28,7 @@ public static class DirectoryNameSearch
 
                 string? relative = Path.GetRelativePath(root, entry.FullName);
                 if (freeText.Length > 0 && !entry.Name.Contains(freeText, StringComparison.OrdinalIgnoreCase) &&
-                    (entry is DirectoryInfo || !DocumentSearch.Contains(library, relative, freeText)))
+                    (entry is DirectoryInfo || !DocumentSearch.Contains(library, relative, freeText, cancellationToken)))
                     continue;
 
                 while (!string.IsNullOrEmpty(relative) && matches.Add(relative))

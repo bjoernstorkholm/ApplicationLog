@@ -44,6 +44,24 @@ public sealed class PreviewReaderTests : IDisposable
     }
 
     [Fact]
+    public void CachedSearchReusesTextAndDetectsFileChanges()
+    {
+        string path = _files.CreateText("note.txt", "first");
+        Library library = new(_files.Path);
+        Assert.Contains("note.txt", library.SearchTree("", "first"));
+        DateTime modified = File.GetLastWriteTimeUtc(path);
+        string[]? cached = DocumentTextCache.Get(path, 5, modified);
+        Assert.NotNull(cached);
+        Assert.Contains("note.txt", library.SearchTree("", "irs"));
+        Assert.Same(cached, DocumentTextCache.Get(path, 5, modified));
+        File.WriteAllText(path, "other");
+        File.SetLastWriteTimeUtc(path, modified.AddSeconds(5));
+        Assert.Empty(library.SearchTree("", "first"));
+        Assert.Contains("note.txt", library.SearchTree("", "other"));
+        Assert.Throws<OperationCanceledException>(() => library.SearchTree("", "missing", new CancellationToken(true)));
+    }
+
+    [Fact]
     public void Read_TextPreviewRecognizesUppercaseExtensionAndPreservesLineEndings()
     {
         const string text = "Første linje\r\n第二行\n<last>";

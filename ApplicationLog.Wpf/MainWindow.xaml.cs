@@ -30,6 +30,7 @@ public partial class MainWindow : Window
     private HashSet<string>? _expandedBeforeSearch;
     private string? _selectionBeforeSearch;
     private int _searchVersion;
+    private CancellationTokenSource? _activeSearch;
     private bool? _sortDescending;
     private bool _syncingSortDirection;
     private TreeViewItem? _root;
@@ -354,6 +355,7 @@ public partial class MainWindow : Window
 
     private void ScheduleSearch()
     {
+        _activeSearch?.Cancel();
         _searchVersion++;
         _searchTimer.Stop();
         if (Searching)
@@ -368,18 +370,41 @@ public partial class MainWindow : Window
         await SearchAsync(TreeSearch.Text.Trim(), _searchVersion);
     }
 
+    private async Task<HashSet<string>> FindMatchesAsync(string query, string freeText)
+    {
+        _activeSearch?.Cancel();
+        using CancellationTokenSource search = new();
+        _activeSearch = search;
+        CancellationToken token = search.Token;
+        try
+        {
+            HashSet<string> matches = await Task.Run(() => _library.SearchTree(query, freeText, token), token);
+            token.ThrowIfCancellationRequested();
+            return matches;
+        }
+        finally
+        {
+            if (_activeSearch == search)
+                _activeSearch = null;
+        }
+    }
+
     private async Task SearchAsync(string query, int version, WindowSession? session = null)
     {
         try
         {
             string freeText = FreeText;
-            HashSet<string> matches = await Task.Run(() => _library.SearchTree(query, freeText));
+            HashSet<string> matches = await FindMatchesAsync(query, freeText);
             if (version == _searchVersion)
             {
                 ApplySearchResult(matches, session);
                 if (freeText.Length > 0 && _selected is Entry selected && SaveDraft())
                     ShowPreview(selected);
             }
+        }
+        catch (OperationCanceledException)
+        {
+            return;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -494,7 +519,7 @@ public partial class MainWindow : Window
             try
             {
                 string freeText = FreeText;
-                HashSet<string> matches = await Task.Run(() => _library.SearchTree(query, freeText));
+                HashSet<string> matches = await FindMatchesAsync(query, freeText);
                 if (version != _searchVersion || _closed)
                     return;
 
@@ -502,6 +527,10 @@ public partial class MainWindow : Window
                     ApplySearchResult(matches);
                 else
                     _searchPaths = matches;
+            }
+            catch (OperationCanceledException)
+            {
+                return;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -1324,6 +1353,7 @@ public partial class MainWindow : Window
     {
         _closed = true;
         _folderWatcher?.Dispose();
+        _activeSearch?.Cancel();
         _searchVersion++;
         _searchTimer.Stop();
         ReleasePreview();
