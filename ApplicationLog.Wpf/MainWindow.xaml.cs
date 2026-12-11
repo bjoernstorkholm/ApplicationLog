@@ -1014,8 +1014,13 @@ public partial class MainWindow : Window
     {
         ReleasePreview();
         _selected = entry;
-        DocumentName.Inlines.Clear();
-        DocumentName.Inlines.Add(Highlight(entry.Name));
+        if (FreeText.Length == 0)
+            DocumentName.Text = entry.Name;
+        else
+        {
+            DocumentName.Inlines.Clear();
+            DocumentName.Inlines.Add(Highlight(entry.Name));
+        }
         DocumentPath.Text = Path.GetFullPath(entry.Path, _library.Root);
         MarkedPath.Inlines.Clear();
         MarkedPath.Inlines.Add(Highlight(DocumentPath.Text));
