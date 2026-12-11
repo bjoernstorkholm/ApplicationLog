@@ -1,0 +1,29 @@
+@using Applications
+@inject ApplicationFiles Files
+
+@if (_text is null)
+{
+    <p role="status">This document’s text could not be read.</p>
+}
+else
+{
+    <pre class="search-document"><SearchHighlight Text="@_text" Query="@Query" /></pre>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Path { get; set; } = "";
+    [Parameter, EditorRequired] public string Query { get; set; } = "";
+    private string? _text;
+
+    protected override void OnInitialized()
+    {
+        try
+        {
+            _text = string.Join(Environment.NewLine, DocumentSearch.Lines(Files.Library, Path));
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _text = null;
+        }
+    }
+}

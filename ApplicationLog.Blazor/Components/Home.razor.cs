@@ -49,6 +49,9 @@ public partial class Home : IAsyncDisposable
     private bool _revealTreeSelection;
 
     private FileEntry[] VisibleEntries => ApplicationFiles.FilterBySearchPaths(_entries, _searchPaths);
+    private string _freeText = "";
+    private string Query => _freeText.Trim();
+    private bool Searching => Query.Length > 0 || !string.IsNullOrWhiteSpace(SearchText);
     private string SearchText => _state.SearchText ?? "";
     private bool SortDescending => _state.SortDescending ?? _state.SortByDate;
     private IReadOnlySet<string> VisibleExpandedFolders =>
@@ -154,7 +157,7 @@ public partial class Home : IAsyncDisposable
             return;
 
         ReadRoot();
-        if (_searchDelay is null && !string.IsNullOrWhiteSpace(SearchText))
+        if (_searchDelay is null && Searching)
             ApplySearch(preserveExpansion: true);
 
         if (_state.SelectedTreePath is not null && TryDescribe(_state.SelectedTreePath) is null)
@@ -243,19 +246,44 @@ public partial class Home : IAsyncDisposable
         }
     }
 
-    private async Task SearchChanged(ChangeEventArgs args)
+    private Task SearchChanged(ChangeEventArgs args)
     {
         _state.SearchText = args.Value as string ?? "";
         _savePending = true;
+        return QueueSearch();
+    }
+
+    private Task FreeTextChanged(ChangeEventArgs args)
+    {
+        _freeText = args.Value as string ?? "";
+
+        return QueueSearch();
+    }
+
+    private async Task QueueSearch()
+    {
         _searchDelay?.Cancel();
         using CancellationTokenSource delay = new();
         _searchDelay = delay;
         try
         {
-            if (!string.IsNullOrWhiteSpace(SearchText))
+            if (Searching)
                 await Task.Delay(250, delay.Token);
 
-            ApplySearch();
+            HashSet<string>? matches = null;
+            if (Query.Length > 0)
+            {
+                string name = SearchText.Trim();
+                string query = Query;
+                matches = await Task.Run(() => Files.SearchTree(name, query, delay.Token), delay.Token);
+                delay.Token.ThrowIfCancellationRequested();
+            }
+            ApplySearch(result: matches);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (!delay.IsCancellationRequested)
+                _searchError = "The Applications folder could not be searched.";
         }
         catch (OperationCanceledException) when (delay.IsCancellationRequested)
         {
@@ -273,9 +301,9 @@ public partial class Home : IAsyncDisposable
         await _searchInput.FocusAsync();
     }
 
-    private void ApplySearch(bool preserveExpansion = false)
+    private void ApplySearch(bool preserveExpansion = false, HashSet<string>? result = null)
     {
-        if (string.IsNullOrWhiteSpace(SearchText) && _searchPaths is not null)
+        if (!Searching && _searchPaths is not null)
         {
             if (_state.SelectedTreePath is string selection && _searchPaths.Contains(selection))
             {
@@ -311,12 +339,16 @@ public partial class Home : IAsyncDisposable
 
         _searchPaths = null;
         _searchError = null;
-        if (_rootError is not null || string.IsNullOrWhiteSpace(SearchText))
+        if (_rootError is not null || !Searching)
             return;
 
         try
         {
-            _searchPaths = Files.SearchTree(SearchText.Trim());
+            _searchPaths = result ?? Files.SearchTree(SearchText.Trim(), Query);
+            if (Query.Length > 0 && !preserveExpansion)
+                foreach (string path in _searchPaths)
+                    if (Path.GetDirectoryName(path) is { Length: > 0 } parent)
+                        _searchExpandedFolders.Add(parent);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

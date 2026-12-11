@@ -312,7 +312,7 @@ public partial class MainWindow : Window
 
         StartWatching();
         RefreshTree();
-        if (TreeSearch.Text.Trim().Length > 0)
+        if (Searching)
             ScheduleSearch();
     }
 
@@ -330,11 +330,24 @@ public partial class MainWindow : Window
         TreeSearch.Focus();
     }
 
+    private string FreeText => FreeTextSearch.Text.Trim();
+    private bool Searching => TreeSearch.Text.Trim().Length > 0 || FreeText.Length > 0;
+
+    private void FreeTextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_root is null)
+            return;
+
+        ScheduleSearch();
+        if (FreeText.Length == 0 && _selected is Entry selected && SaveDraft())
+            ShowPreview(selected);
+    }
+
     private void ScheduleSearch()
     {
         _searchVersion++;
         _searchTimer.Stop();
-        if (TreeSearch.Text.Trim().Length > 0)
+        if (Searching)
             _searchTimer.Start();
         else
             ApplySearchResult(null);
@@ -350,9 +363,14 @@ public partial class MainWindow : Window
     {
         try
         {
-            HashSet<string> matches = await Task.Run(() => _library.SearchTree(query));
+            string freeText = FreeText;
+            HashSet<string> matches = await Task.Run(() => _library.SearchTree(query, freeText));
             if (version == _searchVersion)
+            {
                 ApplySearchResult(matches, session);
+                if (freeText.Length > 0 && _selected is Entry selected && SaveDraft())
+                    ShowPreview(selected);
+            }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -396,6 +414,14 @@ public partial class MainWindow : Window
         HashSet<string>? expanded = session is not null
             ? (session.FilteredExpandedFolders ?? session.ExpandedFolders)?.ToHashSet(StringComparer.Ordinal)
             : matches is null && !keepOnlySearchBranch ? _expandedBeforeSearch : null;
+
+        if (FreeText.Length > 0 && matches is not null)
+        {
+            expanded = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "." };
+            foreach (string path in matches)
+                if (Path.GetDirectoryName(path) is { Length: > 0 } parent)
+                    expanded.Add(parent);
+        }
 
         _updatingTree = true;
         try
@@ -453,12 +479,13 @@ public partial class MainWindow : Window
         }
 
         string query = TreeSearch.Text.Trim();
-        if (query.Length > 0)
+        if (Searching)
         {
             int version = ++_searchVersion;
             try
             {
-                HashSet<string> matches = await Task.Run(() => _library.SearchTree(query));
+                string freeText = FreeText;
+                HashSet<string> matches = await Task.Run(() => _library.SearchTree(query, freeText));
                 if (version != _searchVersion || _closed)
                     return;
 
@@ -638,14 +665,12 @@ public partial class MainWindow : Window
     private TreeViewItem CreateItem(Entry entry)
     {
         TextBlock label = new TextBlock { Padding = new Thickness(2, 4, 8, 4) };
-        label.Inlines.Add(new Run(entry.Modified.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture))
-        {
-            FontSize = 12
-        });
-        label.Inlines.Add(new Run("  " + entry.Name)
-        {
-            FontWeight = entry.Folder ? FontWeights.SemiBold : FontWeights.Normal
-        });
+        Span date = Highlight(entry.Modified.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture));
+        date.FontSize = 12;
+        label.Inlines.Add(date);
+        Span name = Highlight("  " + entry.Name);
+        name.FontWeight = entry.Folder ? FontWeights.SemiBold : FontWeights.Normal;
+        label.Inlines.Add(name);
         TreeViewItem item = new TreeViewItem { Header = label, Tag = entry, ContextMenu = CreateTreeMenu(entry) };
         item.ContextMenuOpening += PositionTreeMenu;
         if (entry.Folder)
@@ -968,12 +993,32 @@ public partial class MainWindow : Window
         PreviewZoomControls.Visibility = Visibility.Collapsed;
     }
 
+    private Span Highlight(string text)
+    {
+        Span span = new();
+        foreach ((string part, bool match) in DocumentSearch.Highlight(text, FreeText))
+        {
+            Run run = new(part);
+            if (match)
+            {
+                run.Background = Brushes.Yellow;
+                run.Foreground = Brushes.Black;
+            }
+            span.Inlines.Add(run);
+        }
+
+        return span;
+    }
+
     private void ShowPreview(Entry entry)
     {
         ReleasePreview();
         _selected = entry;
-        DocumentName.Text = entry.Name;
+        DocumentName.Inlines.Clear();
+        DocumentName.Inlines.Add(Highlight(entry.Name));
         DocumentPath.Text = Path.GetFullPath(entry.Path, _library.Root);
+        MarkedPath.Inlines.Clear();
+        MarkedPath.Inlines.Add(Highlight(DocumentPath.Text));
         DocumentHeader.Visibility = Visibility.Visible;
         PreviewZoomControls.Visibility = Visibility.Collapsed;
         try
@@ -985,6 +1030,23 @@ public partial class MainWindow : Window
             }
 
             string extension = Path.GetExtension(entry.Name).ToLowerInvariant();
+            if (FreeText.Length > 0 && DocumentSearch.Supports(entry.Path))
+            {
+                TextBlock text = new() { TextWrapping = TextWrapping.Wrap, Padding = new Thickness(8) };
+                try
+                {
+                    text.Inlines.Add(Highlight(string.Join(Environment.NewLine, DocumentSearch.Lines(_library, entry.Path))));
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    text.Text = "This document’s text could not be read.";
+                }
+                PreviewPane.Content = new ScrollViewer { Content = text };
+                PreviewZoomControls.Visibility = Visibility.Visible;
+                SetPreviewZoom(_previewZoom);
+                return;
+            }
+
             PreviewPane.Content = extension == ".txt"
                 ? new TextEditor(_library, entry)
                 : DocumentPreviews.Create(_library, entry);

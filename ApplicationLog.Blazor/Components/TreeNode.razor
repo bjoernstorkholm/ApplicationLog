@@ -4,7 +4,7 @@
         <button type="button" class="tree-row folder" data-tree-path="@Entry.RelativePath" aria-expanded="@(_expanded ? "true" : "false")"
                 aria-pressed="@Selected" @onclick="ToggleFolder">
             <span class="tree-icon" aria-hidden="true">@(_expanded ? "▾" : "▸")</span>
-            <span><time class="tree-date" datetime="@Timestamp">@Modified</time> @Entry.Name</span>
+            <span><time class="tree-date" datetime="@Timestamp"><SearchHighlight Text="@Modified" Query="@Query" /></time> <SearchHighlight Text="@Entry.Name" Query="@Query" /></span>
         </button>
         @if (_expanded)
         {
@@ -23,7 +23,7 @@
                     {
                         <TreeNode @key="child.RelativePath" Entry="child" SelectedPath="@SelectedPath"
                                   FileRevision="FileRevision" ExpandedFolders="ExpandedFolders" SortByDate="SortByDate"
-                                  SortDescending="SortDescending" SearchPaths="SearchPaths"
+                                  SortDescending="SortDescending" SearchPaths="SearchPaths" Query="@Query"
                                   OnSelect="OnSelect" OnToggle="OnToggle" />
                     }
                 </ul>
@@ -35,7 +35,7 @@
         <button type="button" class="tree-row file" draggable="true" data-tree-path="@Entry.RelativePath" aria-pressed="@Selected"
                 @onclick="SelectFile">
             <span class="tree-icon file-icon" aria-hidden="true"></span>
-            <span><time class="tree-date" datetime="@Timestamp">@Modified</time> @Entry.Name</span>
+            <span><time class="tree-date" datetime="@Timestamp"><SearchHighlight Text="@Modified" Query="@Query" /></time> <SearchHighlight Text="@Entry.Name" Query="@Query" /></span>
         </button>
     }
 </li>

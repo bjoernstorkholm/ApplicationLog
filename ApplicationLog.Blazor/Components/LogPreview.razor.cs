@@ -5,6 +5,7 @@ namespace ApplicationLog.Components;
 
 public partial class LogPreview : IDisposable
 {
+    [Parameter] public string Query { get; set; } = "";
     [Parameter, EditorRequired] public string RelativePath { get; set; } = "";
     [Parameter, EditorRequired] public string PreviewUrl { get; set; } = "";
     [Parameter, EditorRequired] public string PreviewStyle { get; set; } = "";

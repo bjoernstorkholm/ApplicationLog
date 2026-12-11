@@ -3,8 +3,16 @@
 <div class="log-preview">
     @if (_original is not null)
     {
-        <textarea aria-label="Log contents" maxlength="@Applications.TextDocument.MaxCharacters"
+        @if (Query.Length > 0)
+        {
+            <pre class="search-document" style="@PreviewStyle"><SearchHighlight Text="@_draft" Query="@Query" /></pre>
+        }
+        <textarea hidden="@(Query.Length > 0)" aria-label="Log contents" maxlength="@Applications.TextDocument.MaxCharacters"
                   style="@PreviewStyle" @bind="_draft" @bind:event="oninput" @bind:after="QueueSaveAsync"></textarea>
+    }
+    else if (Query.Length > 0)
+    {
+        <SearchDocument @key="RelativePath" Path="@RelativePath" Query="@Query" />
     }
     else
     {
