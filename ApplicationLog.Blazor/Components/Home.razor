@@ -3,8 +3,12 @@
 <header class="masthead">
     <h1>ApplicationLog</h1>
     <button class="action" @onclick="Refresh">Refresh folders</button>
-    <input class="full-text-search" aria-label="Search names and document text" placeholder="Search names and document text"
-           value="@_state.FreeText" @oninput="FreeTextChanged" />
+    <div class="full-text-search">
+        <input aria-label="Search names and document text" title="Search names and document text" placeholder="Free text search"
+               value="@_state.FreeText" @oninput="FreeTextChanged" @ref="_freeTextInput" />
+        <button type="button" aria-label="Clear free text search" title="Clear free text search"
+                disabled="@string.IsNullOrEmpty(_state.FreeText)" @onclick="ClearFreeText">×</button>
+    </div>
 </header>
 
 <main class="workspace">

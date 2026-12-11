@@ -25,6 +25,7 @@ public partial class Home : IAsyncDisposable
     private readonly HashSet<string> _expandedFolders = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _searchExpandedFolders = new(StringComparer.OrdinalIgnoreCase);
     private ElementReference _searchInput;
+    private ElementReference _freeTextInput;
     private HashSet<string>? _searchPaths;
     private string? _searchError;
     private CancellationTokenSource? _searchDelay;
@@ -294,6 +295,12 @@ public partial class Home : IAsyncDisposable
             if (ReferenceEquals(_searchDelay, delay))
                 _searchDelay = null;
         }
+    }
+
+    private async Task ClearFreeText()
+    {
+        await FreeTextChanged(new ChangeEventArgs { Value = "" });
+        await _freeTextInput.FocusAsync();
     }
 
     private async Task ClearSearch()
