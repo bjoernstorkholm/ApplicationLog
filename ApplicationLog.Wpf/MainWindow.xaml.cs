@@ -333,8 +333,17 @@ public partial class MainWindow : Window
     private string FreeText => FreeTextSearch.Text.Trim();
     private bool Searching => TreeSearch.Text.Trim().Length > 0 || FreeText.Length > 0;
 
+    private void ClearFreeText(object sender, RoutedEventArgs e)
+    {
+        FreeTextSearch.Clear();
+        FreeTextSearch.Focus();
+    }
+
     private void FreeTextChanged(object sender, TextChangedEventArgs e)
     {
+        if (ClearFreeTextButton is not null)
+            ClearFreeTextButton.IsEnabled = FreeTextSearch.Text.Length > 0;
+
         if (_root is null)
             return;
 
