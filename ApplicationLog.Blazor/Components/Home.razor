@@ -2,7 +2,6 @@
 
 <header class="masthead">
     <h1>ApplicationLog</h1>
-    <button class="action" @onclick="Refresh">Refresh folders</button>
     <div class="full-text-search">
         <input aria-label="Search names and document text" title="Search names and document text" placeholder="Free text search"
                value="@_state.FreeText" @oninput="FreeTextChanged" @ref="_freeTextInput" />
@@ -10,11 +9,11 @@
                 disabled="@string.IsNullOrEmpty(_state.FreeText)" @onclick="ClearFreeText">×</button>
     </div>
 </header>
-@if (_restoringStartup)
+@if (_restoringStartup || _searchDelay is not null || _refreshes > 0)
 {
     <label class="startup-progress" role="status">
-        Restoring previous session…
-        <progress aria-label="Restoring previous session"></progress>
+        @(_restoringStartup ? "Restoring previous session…" : "Updating view…")
+        <progress aria-label="@(_restoringStartup ? "Restoring previous session" : "Updating view")"></progress>
     </label>
 }
 
@@ -35,8 +34,8 @@
             <div class="tree-toolbar">
                 <div class="tree-search">
                     <input id="tree-search" type="search" value="@SearchText" @oninput="SearchChanged"
-                           @ref="_searchInput" aria-label="Search file and folder names" placeholder="Search" />
-                    <button id="tree-search-clear" type="button" aria-label="Clear search" title="Clear search"
+                           @ref="_searchInput" aria-label="Filter file and folder names" placeholder="Filter" />
+                    <button id="tree-search-clear" type="button" aria-label="Clear filter" title="Clear filter"
                             disabled="@string.IsNullOrEmpty(SearchText)" @onclick="ClearSearch">×</button>
                 </div>
                 <span id="tree-sort-label">Sort by</span>
@@ -66,10 +65,6 @@
                     </div>
                 </div>
             </div>
-            @if (_searchDelay is not null && Searching)
-            {
-                <p class="message" role="status">Searching…</p>
-            }
             @if (_folderOpenError is not null)
             {
                 <p class="message error" role="status">@_folderOpenError</p>

@@ -126,8 +126,6 @@
                         MinWidth="25" Padding="0" Margin="3,0,0,0" IsEnabled="False"
                         ToolTip="Clear free text search" AutomationProperties.Name="Clear free text search" Click="ClearFreeText" />
             </Grid>
-            <Button DockPanel.Dock="Right" Content="_Refresh folders" Margin="16,12,24,12"
-                    Padding="14,6" Click="RefreshFolders" />
             <TextBlock Text="Applications" Foreground="White" FontSize="22" FontWeight="SemiBold"
                        Margin="24,12,0,12" VerticalAlignment="Center" />
         </DockPanel>
@@ -156,15 +154,13 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <TextBox x:Name="TreeSearch" TextChanged="SearchChanged" MinHeight="23"
-                                     VerticalContentAlignment="Center" AutomationProperties.Name="Search file and folder names" />
-                            <Label x:Name="SearchLabel" Content="_Search" Target="{Binding ElementName=TreeSearch}"
+                                     VerticalContentAlignment="Center" AutomationProperties.Name="Filter file and folder names" />
+                            <Label x:Name="SearchLabel" Content="_Filter" Target="{Binding ElementName=TreeSearch}"
                                    Style="{StaticResource SearchWatermark}" />
                             <Button x:Name="ClearSearchButton" Grid.Column="1" Content="×" FontSize="16"
                                     MinWidth="25" Padding="0" Margin="3,0,0,0" IsEnabled="False"
-                                    ToolTip="Clear search" AutomationProperties.Name="Clear search" Click="ClearSearch" />
+                                    ToolTip="Clear filter" AutomationProperties.Name="Clear filter" Click="ClearSearch" />
                         </Grid>
-                        <TextBlock x:Name="SearchProgress" Text="Searching…" Visibility="Collapsed"
-                                   AutomationProperties.LiveSetting="Polite" />
                         <TextBlock x:Name="SearchMessage" TextWrapping="Wrap" Visibility="Collapsed" />
                         <Grid Margin="0,10,0,10">
                             <Grid.RowDefinitions>
@@ -304,9 +300,9 @@
                 Background="White" BorderBrush="#BDC9C7" BorderThickness="1" CornerRadius="4"
                 Padding="14,8" Margin="8" Visibility="Collapsed" IsHitTestVisible="False">
             <StackPanel>
-                <TextBlock Text="Restoring previous session…" Margin="0,0,0,5" />
+                <TextBlock x:Name="ProgressCaption" Text="Restoring previous session…" Margin="0,0,0,5" />
                 <ProgressBar Height="5" MinWidth="180" IsIndeterminate="True"
-                             AutomationProperties.Name="Restoring previous session" />
+                             AutomationProperties.Name="{Binding Text, ElementName=ProgressCaption}" />
             </StackPanel>
         </Border>
     </Grid>
