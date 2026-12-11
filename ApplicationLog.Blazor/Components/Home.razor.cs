@@ -49,8 +49,8 @@ public partial class Home : IAsyncDisposable
     private bool _revealTreeSelection;
 
     private FileEntry[] VisibleEntries => ApplicationFiles.FilterBySearchPaths(_entries, _searchPaths);
-    private string _freeText = "";
-    private string Query => _freeText.Trim();
+
+    private string Query => (_state.FreeText ?? "").Trim();
     private bool Searching => Query.Length > 0 || !string.IsNullOrWhiteSpace(SearchText);
     private string SearchText => _state.SearchText ?? "";
     private bool SortDescending => _state.SortDescending ?? _state.SortByDate;
@@ -255,7 +255,8 @@ public partial class Home : IAsyncDisposable
 
     private Task FreeTextChanged(ChangeEventArgs args)
     {
-        _freeText = args.Value as string ?? "";
+        _state.FreeText = args.Value as string ?? "";
+        _savePending = true;
 
         return QueueSearch();
     }

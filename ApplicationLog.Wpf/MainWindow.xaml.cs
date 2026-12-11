@@ -69,6 +69,7 @@ public partial class MainWindow : Window
         _previewZoom = Math.Clamp(session.PreviewZoom ?? DefaultZoom, MinimumZoom, MaximumZoom);
         StartWatching();
         RefreshTree();
+        FreeTextSearch.Text = session.FreeText ?? "";
         RestoreSession(session);
         TreeSearch.Text = session.SearchText ?? "";
         _searchTimer.Stop();
@@ -76,7 +77,7 @@ public partial class MainWindow : Window
         {
             int version = _searchVersion;
             string query = TreeSearch.Text.Trim();
-            if (query.Length > 0)
+            if (Searching)
                 await SearchAsync(query, version, session);
 
             await Dispatcher.InvokeAsync(() =>
@@ -131,7 +132,7 @@ public partial class MainWindow : Window
                 RestoreExpandedFolders(_root, expandedFolders.ToHashSet(StringComparer.Ordinal));
             }
 
-            if (string.IsNullOrWhiteSpace(session.SearchText))
+            if (string.IsNullOrWhiteSpace(session.SearchText) && string.IsNullOrWhiteSpace(session.FreeText))
             {
                 if (session.TreePath is string treePath)
                 {
@@ -1331,6 +1332,7 @@ public partial class MainWindow : Window
             SortIndex = CurrentSort == TreeSortOrder.DateModified ? 1 : 0,
             SortDescending = _sortDescending,
             SearchText = TreeSearch.Text,
+            FreeText = FreeTextSearch.Text,
             TreePathBeforeSearch = _selectionBeforeSearch,
             ExpandedFolders = _expandedBeforeSearch?.ToArray() ?? (_root is null ? null : ExpandedFolders(_root).ToArray()),
             FilteredExpandedFolders = _searchPaths is not null && _root is not null ? ExpandedFolders(_root).ToArray() : null,

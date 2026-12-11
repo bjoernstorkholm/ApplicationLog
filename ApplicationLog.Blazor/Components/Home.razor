@@ -4,7 +4,7 @@
     <h1>ApplicationLog</h1>
     <button class="action" @onclick="Refresh">Refresh folders</button>
     <input class="full-text-search" aria-label="Search names and document text" placeholder="Search names and document text"
-           value="@_freeText" @oninput="FreeTextChanged" />
+           value="@_state.FreeText" @oninput="FreeTextChanged" />
 </header>
 
 <main class="workspace">

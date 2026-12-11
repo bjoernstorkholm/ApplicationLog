@@ -80,6 +80,44 @@ public sealed class WpfTreeSearchTests
     }
 
     [Fact]
+    public void FreeTextOnlySearchRestoresInputAndResultsAfterClosing()
+    {
+        using TestDirectory documents = new();
+        using TestDirectory settings = new();
+        documents.CreateText("match.txt", "a needle");
+        documents.CreateText("other.txt", "unrelated");
+        string sessionPath = Path.Combine(settings.Path, "session.json");
+        RunOnStaThread(() =>
+        {
+            MainWindow first = new(new Library(documents.Path), sessionPath);
+            first.Show();
+            Assert.IsType<TextBox>(first.FindName("FreeTextSearch")).Text = "needle";
+            first.Close();
+
+            MainWindow reopened = new(new Library(documents.Path), sessionPath);
+            try
+            {
+                reopened.Show();
+                Assert.Equal("needle", Assert.IsType<TextBox>(reopened.FindName("FreeTextSearch")).Text);
+                TreeView tree = Assert.IsType<TreeView>(reopened.FindName("FileTree"));
+                Root(tree).IsExpanded = true;
+                DateTime deadline = DateTime.UtcNow.AddSeconds(10);
+                while (Root(tree).Items.OfType<TreeViewItem>().Any(item => item.Tag is Entry { Name: "other.txt" }))
+                {
+                    Assert.True(DateTime.UtcNow < deadline, "The saved free-text filter was not applied.");
+                    Thread.Sleep(20);
+                    reopened.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                }
+                FindItem(Root(tree), "match.txt");
+            }
+            finally
+            {
+                reopened.Close();
+            }
+        });
+    }
+
+    [Fact]
     public void FreeTextFindsDocumentContentsAndMarksMatchingRuns()
     {
         using TestDirectory fixture = new();
