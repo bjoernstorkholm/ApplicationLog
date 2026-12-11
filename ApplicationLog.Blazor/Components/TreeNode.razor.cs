@@ -54,8 +54,7 @@ public partial class TreeNode
         _error = null;
         try
         {
-            FileEntry[] children = Files.List(Entry.RelativePath, SortByDate, SortDescending);
-            _children = ApplicationFiles.FilterBySearchPaths(children, SearchPaths);
+            _children = Files.List(Entry.RelativePath, SortByDate, SortDescending, SearchPaths);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

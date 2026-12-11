@@ -40,12 +40,13 @@ public sealed class Library(string root)
         return new Entry(path, Path.GetFileName(Path.TrimEndingDirectorySeparator(fullPath)), isFolder, modified);
     }
 
-    public Entry[] List(string path, TreeSortOrder sortOrder = TreeSortOrder.Name, bool? descending = null) =>
+    public Entry[] List(string path, TreeSortOrder sortOrder = TreeSortOrder.Name, bool? descending = null, IReadOnlySet<string>? searchPaths = null) =>
         SortEntries(new DirectoryInfo(Resolve(path))
             .EnumerateFileSystemInfos("*", new EnumerationOptions
             {
                 AttributesToSkip = FileAttributes.ReparsePoint
             })
+            .Where(item => searchPaths is null || searchPaths.Contains(Path.GetRelativePath(Root, item.FullName)))
             .Select(item => new Entry(Path.GetRelativePath(Root, item.FullName), item.Name,
                 item is DirectoryInfo, item is DirectoryInfo folder
                     ? FolderModification.GetLastWriteTime(folder) : item.LastWriteTime)), sortOrder, descending);

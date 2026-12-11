@@ -55,6 +55,9 @@ public sealed class DirectoryTreeTests
 
         Assert.True(desktop.SearchTree("  INTERVIEW ").SetEquals(expected));
         Assert.True(web.SearchTree("  INTERVIEW ").SetEquals(expected));
+        HashSet<string> paths = desktop.SearchTree("INTERVIEW");
+        Assert.Equal("Applications", Assert.Single(desktop.List(".", searchPaths: paths)).Name);
+        Assert.Equal("Applications", Assert.Single(web.List("", searchPaths: paths)).Name);
         Assert.Empty(desktop.SearchTree("nonexistent"));
         Assert.Empty(web.SearchTree(" "));
         Assert.Empty(web.SearchTree("Applications/2024"));

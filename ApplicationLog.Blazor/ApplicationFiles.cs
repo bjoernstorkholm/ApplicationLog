@@ -17,11 +17,12 @@ public sealed class ApplicationFiles(string root)
 
     internal Library Library { get; } = new(root);
 
-    public FileEntry[] List(string relativePath, bool sortByDate = false, bool? descending = null)
+    public FileEntry[] List(string relativePath, bool sortByDate = false, bool? descending = null, IReadOnlySet<string>? searchPaths = null)
     {
         DirectoryInfo directory = new DirectoryInfo(Resolve(relativePath));
         IOrderedEnumerable<FileEntry> entries = directory.EnumerateFileSystemInfos()
             .Where(entry => (entry.Attributes & FileAttributes.ReparsePoint) == 0)
+            .Where(entry => searchPaths is null || searchPaths.Contains(Path.GetRelativePath(Root, entry.FullName)))
             .Select(entry => new FileEntry(entry.Name, Path.GetRelativePath(Root, entry.FullName),
                 entry is DirectoryInfo, entry is DirectoryInfo folder
                     ? FolderModification.GetLastWriteTime(folder) : entry.LastWriteTime))

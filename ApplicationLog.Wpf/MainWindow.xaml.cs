@@ -67,35 +67,60 @@ public partial class MainWindow : Window
         UpdateSortDirectionControls();
         SetTreeZoom(session.TreeZoom ?? DefaultZoom);
         _previewZoom = Math.Clamp(session.PreviewZoom ?? DefaultZoom, MinimumZoom, MaximumZoom);
+        bool hasSession = File.Exists(sessionPath);
+        if (hasSession)
+            StartupProgress.Visibility = Visibility.Visible;
+        else
+            InitializeTree(session);
+
+        Loaded += async (_, _) =>
+        {
+            try
+            {
+                if (hasSession)
+                {
+                    // Let the window and progress bar paint before loading folders and previews.
+                    await Dispatcher.Yield(DispatcherPriority.Background);
+                    if (_closed)
+                        return;
+
+                    InitializeTree(session);
+                }
+
+                int version = _searchVersion;
+                if (Searching)
+                    await SearchAsync(TreeSearch.Text.Trim(), version, session);
+
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    if (_closed || version != _searchVersion)
+                        return;
+
+                    RestoreScrollPositions(session);
+                    FocusStartupSelection(_selected is { Folder: false } preview ? preview.Path : session.TreePath);
+                }, DispatcherPriority.ContextIdle);
+            }
+            finally
+            {
+                StartupProgress.Visibility = Visibility.Collapsed;
+                _restoringStartup = false;
+                if (!_closed && _watchRefreshPending)
+                {
+                    _watchRefreshPending = false;
+                    RefreshWatchedTree();
+                }
+            }
+        };
+    }
+
+    private void InitializeTree(WindowSession session)
+    {
         StartWatching();
         RefreshTree();
         FreeTextSearch.Text = session.FreeText ?? "";
         RestoreSession(session);
         TreeSearch.Text = session.SearchText ?? "";
         _searchTimer.Stop();
-        Loaded += async (_, _) =>
-        {
-            int version = _searchVersion;
-            string query = TreeSearch.Text.Trim();
-            if (Searching)
-                await SearchAsync(query, version, session);
-
-            await Dispatcher.InvokeAsync(() =>
-            {
-                if (version != _searchVersion)
-                    return;
-
-                RestoreScrollPositions(session);
-                FocusStartupFolder(session.TreePath);
-            }, DispatcherPriority.ContextIdle);
-
-            _restoringStartup = false;
-            if (_watchRefreshPending)
-            {
-                _watchRefreshPending = false;
-                RefreshWatchedTree();
-            }
-        };
     }
 
     private string? SelectedTreePath => FileTree.SelectedItem is TreeViewItem { Tag: Entry entry }
@@ -134,7 +159,9 @@ public partial class MainWindow : Window
 
             if (string.IsNullOrWhiteSpace(session.SearchText) && string.IsNullOrWhiteSpace(session.FreeText))
             {
-                if (session.TreePath is string treePath)
+                if (_selected is { Folder: false } preview)
+                    RestoreTreePath(preview.Path);
+                else if (session.TreePath is string treePath)
                 {
                     if (session.ExpandedFolders is null || treePath == ".")
                         RestoreTreePath(treePath);
@@ -210,10 +237,24 @@ public partial class MainWindow : Window
     private static IEnumerable<string> ExpandedFolders(TreeViewItem item) =>
         ExpandedItems(item).Select(folder => ((Entry)folder.Tag).Path);
 
-    private void FocusStartupFolder(string? savedPath)
+    private void FocusStartupSelection(string? savedPath)
     {
         if (_root is null)
             return;
+
+        if (_selected is { Folder: false } preview && preview.Path == savedPath)
+        {
+            _updatingTree = true;
+            try
+            {
+                RestoreTreePath(preview.Path);
+                FileTree.UpdateLayout();
+            }
+            finally
+            {
+                _updatingTree = false;
+            }
+        }
 
         if (FileTree.SelectedItem is TreeViewItem selected && SelectedTreePath == savedPath)
         {
@@ -376,6 +417,7 @@ public partial class MainWindow : Window
         _activeSearch?.Cancel();
         using CancellationTokenSource search = new();
         _activeSearch = search;
+        SearchProgress.Visibility = Visibility.Visible;
         CancellationToken token = search.Token;
         try
         {
@@ -386,7 +428,10 @@ public partial class MainWindow : Window
         finally
         {
             if (_activeSearch == search)
+            {
                 _activeSearch = null;
+                SearchProgress.Visibility = Visibility.Collapsed;
+            }
         }
     }
 
@@ -443,6 +488,13 @@ public partial class MainWindow : Window
         {
             _selectionBeforeSearch = session.TreePathBeforeSearch;
             selection = session.TreePath;
+            if (_selected is { Folder: false } preview)
+            {
+                selection = preview.Path;
+                if (matches is not null)
+                    for (string? path = selection; !string.IsNullOrEmpty(path); path = Path.GetDirectoryName(path))
+                        matches.Add(path);
+            }
         }
         _searchPaths = matches;
         // Restoring the selected path opens its ancestors without reopening old branches.
@@ -523,6 +575,10 @@ public partial class MainWindow : Window
                 HashSet<string> matches = await FindMatchesAsync(query, freeText);
                 if (version != _searchVersion || _closed)
                     return;
+
+                if (_selected is { Folder: false } preview && SelectedTreePath == preview.Path && File.Exists(Path.Combine(_library.Root, preview.Path)))
+                    for (string? path = preview.Path; !string.IsNullOrEmpty(path); path = Path.GetDirectoryName(path))
+                        matches.Add(path);
 
                 if (_searchPaths is null)
                     ApplySearchResult(matches);
@@ -775,9 +831,7 @@ public partial class MainWindow : Window
     {
         try
         {
-            Entry[] children = _library.List(entry.Path, CurrentSort, _sortDescending);
-            if (_searchPaths is not null)
-                children = children.Where(child => _searchPaths.Contains(child.Path)).ToArray();
+            Entry[] children = _library.List(entry.Path, CurrentSort, _sortDescending, _searchPaths);
 
             parent.Items.Clear();
             if (children.Length == 0)
@@ -1313,7 +1367,7 @@ public partial class MainWindow : Window
             return;
 
         e.Cancel = !SaveDraft();
-        if (!e.Cancel)
+        if (!e.Cancel && StartupProgress.Visibility != Visibility.Visible)
             SaveSession();
     }
 

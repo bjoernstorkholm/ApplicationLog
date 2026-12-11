@@ -10,6 +10,13 @@
                 disabled="@string.IsNullOrEmpty(_state.FreeText)" @onclick="ClearFreeText">×</button>
     </div>
 </header>
+@if (_restoringStartup)
+{
+    <label class="startup-progress" role="status">
+        Restoring previous session…
+        <progress aria-label="Restoring previous session"></progress>
+    </label>
+}
 
 <main class="workspace">
     <aside class="sidebar" aria-label="Application files">
@@ -26,10 +33,9 @@
                 </div>
             </div>
             <div class="tree-toolbar">
-                <label class="tree-search-label" for="tree-search">Search</label>
                 <div class="tree-search">
                     <input id="tree-search" type="search" value="@SearchText" @oninput="SearchChanged"
-                           @ref="_searchInput" placeholder="File or folder name" />
+                           @ref="_searchInput" aria-label="Search file and folder names" placeholder="Search" />
                     <button id="tree-search-clear" type="button" aria-label="Clear search" title="Clear search"
                             disabled="@string.IsNullOrEmpty(SearchText)" @onclick="ClearSearch">×</button>
                 </div>
@@ -60,6 +66,10 @@
                     </div>
                 </div>
             </div>
+            @if (_searchDelay is not null && Searching)
+            {
+                <p class="message" role="status">Searching…</p>
+            }
             @if (_folderOpenError is not null)
             {
                 <p class="message error" role="status">@_folderOpenError</p>

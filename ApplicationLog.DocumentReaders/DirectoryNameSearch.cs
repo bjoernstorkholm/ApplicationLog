@@ -12,6 +12,44 @@ public static class DirectoryNameSearch
             return matches;
 
         cancellationToken.ThrowIfCancellationRequested();
+        List<string> documents = new();
+        foreach (FileSystemInfo entry in Candidates(root, name, cancellationToken))
+        {
+            string relative = Path.GetRelativePath(root, entry.FullName);
+            if (freeText.Length == 0 || entry.Name.Contains(freeText, StringComparison.OrdinalIgnoreCase))
+                AddWithAncestors(matches, relative);
+            else if (entry is FileInfo && DocumentSearch.Supports(relative))
+                documents.Add(relative);
+        }
+
+        if (documents.Count > 0)
+        {
+            ParallelOptions options = new()
+            {
+                CancellationToken = cancellationToken,
+                MaxDegreeOfParallelism = Math.Min(4, Environment.ProcessorCount)
+            };
+            Parallel.ForEach(documents, options, relative =>
+            {
+                if (DocumentSearch.Contains(library, relative, freeText, cancellationToken))
+                {
+                    lock (matches)
+                        AddWithAncestors(matches, relative);
+                }
+            });
+        }
+
+        return matches;
+    }
+
+    private static void AddWithAncestors(HashSet<string> matches, string? path)
+    {
+        while (!string.IsNullOrEmpty(path) && matches.Add(path))
+            path = Path.GetDirectoryName(path);
+    }
+
+    private static IEnumerable<FileSystemInfo> Candidates(string root, string name, CancellationToken cancellationToken)
+    {
         EnumerationOptions options = new() { AttributesToSkip = FileAttributes.ReparsePoint };
         Stack<(DirectoryInfo Folder, bool IncludeContents)> pending = new();
         pending.Push((new DirectoryInfo(root), false));
@@ -23,19 +61,9 @@ public static class DirectoryNameSearch
                 bool matchesName = current.IncludeContents || entry.Name.Contains(name, StringComparison.OrdinalIgnoreCase);
                 if (entry is DirectoryInfo folder)
                     pending.Push((folder, matchesName));
-                if (!matchesName)
-                    continue;
-
-                string? relative = Path.GetRelativePath(root, entry.FullName);
-                if (freeText.Length > 0 && !entry.Name.Contains(freeText, StringComparison.OrdinalIgnoreCase) &&
-                    (entry is DirectoryInfo || !DocumentSearch.Contains(library, relative, freeText, cancellationToken)))
-                    continue;
-
-                while (!string.IsNullOrEmpty(relative) && matches.Add(relative))
-                    relative = Path.GetDirectoryName(relative);
+                if (matchesName)
+                    yield return entry;
             }
         }
-
-        return matches;
     }
 }

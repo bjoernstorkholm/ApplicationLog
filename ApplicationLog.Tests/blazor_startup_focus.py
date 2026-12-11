@@ -11,6 +11,43 @@ import urllib.request
 from playwright.sync_api import expect, sync_playwright
 
 
+def verify_startup_progress(browser, url, root):
+    # Hold session interop until the browser has actually rendered the progress bar.
+    for unavailable in (False, True):
+        page = browser.new_page()
+        try:
+            page.goto(url)
+            query = page.get_by_role("searchbox")
+            query.fill("Archive")
+            page.wait_for_function("""() => Object.keys(localStorage).some(key =>
+                key.startsWith('ApplicationLog:session:') &&
+                JSON.parse(localStorage[key])?.state?.searchText === 'Archive')""")
+            requests = []
+            page.route("**/application-session.js", lambda route: requests.append(route))
+            with page.expect_request("**/application-session.js"):
+                page.reload(wait_until="domcontentloaded")
+            progress = page.get_by_role("progressbar", name="Restoring previous session")
+            expect(progress).to_be_visible()
+            panel = page.get_by_role("status").filter(has=progress)
+            for width, height in ((1100, 800), (720, 500)):
+                page.set_viewport_size({"width": width, "height": height})
+                box = panel.bounding_box()
+                assert abs(box["x"] + box["width"] / 2 - width / 2) <= 1
+                assert abs(box["y"] + box["height"] / 2 - height / 2) <= 1
+            assert progress.get_attribute("value") is None
+            if unavailable:
+                requests[0].abort()
+            else:
+                requests[0].continue_()
+            expect(progress).to_have_count(0)
+            expect(page.get_by_role("link", name=str(root), exact=True)).to_be_visible()
+            expect(query).to_have_value("" if unavailable else "Archive")
+            expect(page.locator('.tree-row[data-tree-path="Archive"]')).to_be_visible()
+            expect(page.locator('.tree-row[data-tree-path="Company"]')).to_have_count(1 if unavailable else 0)
+        finally:
+            page.close()
+
+
 def verify_startup(page):
     folder = page.locator(".tree-pane-scroll").get_by_role("button", name="Company", exact=False)
     nested = page.locator('.tree-row[data-tree-path="Company/Interview"]')
@@ -357,6 +394,7 @@ def main():
 
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+                verify_startup_progress(browser, url, root)
                 page = browser.new_page()
                 page.goto(url)
                 expect(page.get_by_role("link", name=root, exact=True)).to_be_visible()
