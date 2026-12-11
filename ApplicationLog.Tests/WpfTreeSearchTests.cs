@@ -80,6 +80,44 @@ public sealed class WpfTreeSearchTests
     }
 
     [Fact]
+    public void FreeTextFindsDocumentContentsAndMarksMatchingRuns()
+    {
+        using TestDirectory fixture = new();
+        fixture.CreateText("Company/note.txt", "Before Needle after NEEDLE");
+        fixture.CreateText("Other.txt", "No match");
+        RunOnStaThread(() =>
+        {
+            MainWindow window = new(new Library(fixture.Path), null);
+            try
+            {
+                window.Show();
+                TreeView tree = Assert.IsType<TreeView>(window.FindName("FileTree"));
+                TextBox search = Assert.IsType<TextBox>(window.FindName("FreeTextSearch"));
+                search.Text = "needle";
+                DateTime deadline = DateTime.UtcNow.AddSeconds(10);
+                while (Root(tree).Items.OfType<TreeViewItem>().Any(item => item.Tag is Entry { Name: "Other.txt" }))
+                {
+                    Assert.True(DateTime.UtcNow < deadline);
+                    Thread.Sleep(20);
+                    window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                }
+                TreeViewItem folder = FindItem(Root(tree), "Company");
+                FindItem(folder, "Company", "note.txt").IsSelected = true;
+                ContentControl pane = Assert.IsType<ContentControl>(window.FindName("PreviewPane"));
+                ScrollViewer scroll = Assert.IsType<ScrollViewer>(pane.Content);
+                TextBlock text = Assert.IsType<TextBlock>(scroll.Content);
+                System.Windows.Documents.Span span = Assert.IsType<System.Windows.Documents.Span>(Assert.Single(text.Inlines));
+                Assert.Equal(["Needle", "NEEDLE"], span.Inlines.OfType<System.Windows.Documents.Run>()
+                    .Where(run => run.Background == System.Windows.Media.Brushes.Yellow).Select(run => run.Text));
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
     public void NestedFolderMenuPromptsForTheChildWhileParentIsSelected()
     {
         using TestDirectory fixture = new();

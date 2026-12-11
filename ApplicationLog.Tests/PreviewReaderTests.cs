@@ -3,6 +3,9 @@ using System.Text;
 using System.Xml;
 using Applications;
 using ClosedXML.Excel;
+using UglyToad.PdfPig.Core;
+using UglyToad.PdfPig.Fonts.Standard14Fonts;
+using UglyToad.PdfPig.Writer;
 
 namespace ApplicationLog.Tests;
 
@@ -14,6 +17,31 @@ public sealed class PreviewReaderTests : IDisposable
           <w:body>
         """;
     private const string WordDocumentEnd = "</w:body></w:document>";
+
+    [Fact]
+    public void FreeTextSearchFindsNamesAndDocumentTextThroughAncestorFolders()
+    {
+        WriteWordDocument("<w:p><w:r><w:t>Appli</w:t></w:r><w:r><w:t>cant</w:t></w:r></w:p>");
+        using XLWorkbook workbook = new();
+        workbook.AddWorksheet("Data").Cell("B250").Value = "APPLICANT";
+        string sheet = _files.CreateText("sheet.xlsx", "");
+        workbook.SaveAs(sheet);
+        PdfDocumentBuilder pdf = new();
+        pdf.AddPage(300, 300).AddText("Applicant", 12, new PdfPoint(50, 50),
+            pdf.AddStandard14Font(Standard14Font.Helvetica));
+        File.WriteAllBytes(Path.Combine(_files.Path, "resume.pdf"), pdf.Build());
+        string note = Path.Combine("Company", "notes.log");
+        _files.CreateText(note, "Applicant & applicant");
+        _files.CreateText("applicant.png", "");
+        _files.CreateText("invalid.docx", "broken archive");
+        Library library = new(_files.Path);
+
+        Assert.True(library.SearchTree("", "applicant").SetEquals(
+            ["document.docx", "sheet.xlsx", "resume.pdf", "Company", note, "applicant.png"]));
+        Assert.True(library.SearchTree("notes", "applicant").SetEquals(["Company", note]));
+        Assert.Equal(["Applicant", "applicant"], DocumentSearch.Highlight("Applicant & applicant", "applicant")
+            .Where(part => part.Match).Select(part => part.Text));
+    }
 
     [Fact]
     public void Read_TextPreviewRecognizesUppercaseExtensionAndPreservesLineEndings()

@@ -18,6 +18,7 @@ public partial class TreeNode
     [Parameter] public EventCallback<FileEntry> OnSelect { get; set; }
     [Parameter] public EventCallback<FileEntry> OnToggle { get; set; }
 
+    [Parameter] public string Query { get; set; } = "";
     [Parameter] public int FileRevision { get; set; }
 
     private int _loadedRevision;

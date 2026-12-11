@@ -70,7 +70,7 @@ public sealed class Library(string root)
             : sorted.ThenBy(entry => entry.Name, names)).ToArray();
     }
 
-    public HashSet<string> SearchTree(string query) => DirectoryNameSearch.Find(Resolve("."), query);
+    public HashSet<string> SearchTree(string query, string freeText = "", CancellationToken cancellationToken = default) => DirectoryNameSearch.Find(Resolve("."), query, freeText, cancellationToken);
 
     public int CountFolders() =>
         Directory.EnumerateDirectories(Resolve("."), "*", new EnumerationOptions

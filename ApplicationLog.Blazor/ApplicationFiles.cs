@@ -47,7 +47,7 @@ public sealed class ApplicationFiles(string root)
     internal static FileEntry[] FilterBySearchPaths(FileEntry[] entries, IReadOnlySet<string>? paths) =>
         paths is null ? entries : entries.Where(entry => paths.Contains(entry.RelativePath)).ToArray();
 
-    public HashSet<string> SearchTree(string query) => DirectoryNameSearch.Find(Resolve(""), query);
+    public HashSet<string> SearchTree(string query, string freeText = "", CancellationToken cancellationToken = default) => DirectoryNameSearch.Find(Resolve(""), query, freeText, cancellationToken);
 
     public int CountFolders() =>
         Directory.EnumerateDirectories(Resolve(""), "*", new EnumerationOptions

@@ -299,3 +299,7 @@ h1, h2, h3, p { margin: 0; }
 .tree-actions form { border-top: 1px solid #e0e9e4; margin-top: .2rem; padding-top: .2rem; }
 .tree-import { position: relative; }
 .tree-import input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.masthead { gap: .75rem; flex-wrap: wrap; }
+.full-text-search { margin-left: auto; padding: .45rem .65rem; max-width: 100%; }
+.search-document { white-space: pre-wrap; overflow-wrap: anywhere; }
+mark { background: yellow; color: black; }

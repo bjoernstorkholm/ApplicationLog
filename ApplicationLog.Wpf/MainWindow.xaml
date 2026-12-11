@@ -101,6 +101,10 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
         <DockPanel Background="{StaticResource HeaderGreen}" LastChildFill="True">
+            <TextBox x:Name="FreeTextSearch" DockPanel.Dock="Right" Width="220" Margin="8,12,24,12"
+                     VerticalContentAlignment="Center" TextChanged="FreeTextChanged"
+                     ToolTip="Search names and document text" AutomationProperties.Name="Search names and document text" />
+            <Label DockPanel.Dock="Right" Target="{Binding ElementName=FreeTextSearch}" Content="Find text" Foreground="White" VerticalAlignment="Center" />
             <Button DockPanel.Dock="Right" Content="_Refresh folders" Margin="16,12,24,12"
                     Padding="14,6" Click="RefreshFolders" />
             <TextBlock Text="Applications" Foreground="White" FontSize="22" FontWeight="SemiBold"
@@ -221,8 +225,25 @@
                         <WrapPanel>
                             <TextBlock x:Name="DocumentName" FontSize="18" FontWeight="SemiBold"
                                        TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
-                            <TextBox x:Name="DocumentPath" Style="{StaticResource SelectablePath}"
-                                     TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.Name="Document path" />
+                            <Grid>
+                                <TextBox x:Name="DocumentPath" Style="{StaticResource SelectablePath}"
+                                         TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.Name="Document path" />
+                                <TextBlock x:Name="MarkedPath" IsHitTestVisible="False" Background="White"
+                                           TextWrapping="Wrap" VerticalAlignment="Center" Padding="2,0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Text, ElementName=FreeTextSearch}" Value="">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsKeyboardFocused, ElementName=DocumentPath}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
                         </WrapPanel>
                         <StackPanel x:Name="PreviewZoomControls" Orientation="Horizontal" Margin="0,8,0,0" HorizontalAlignment="Right"
                                     Visibility="Collapsed">
