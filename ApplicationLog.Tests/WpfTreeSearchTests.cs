@@ -11,6 +11,24 @@ namespace ApplicationLog.Tests;
 
 public sealed class WpfTreeSearchTests
 {
+    [Fact]
+    public void TextEditorShowsLogicalPositionAlongsideSaveStatus()
+    {
+        using TestDirectory fixture = new();
+        fixture.CreateText("log.txt", "First\r\nSecond");
+        Library library = new(fixture.Path);
+        RunOnStaThread(() =>
+        {
+            TextEditor control = new(library, library.Describe("log.txt"));
+            DockPanel panel = Assert.IsType<DockPanel>(control.Content);
+            TextBox editor = Assert.Single(panel.Children.OfType<TextBox>());
+            DockPanel footer = Assert.Single(panel.Children.OfType<DockPanel>());
+            editor.CaretIndex = 9;
+            Assert.Contains(footer.Children.OfType<TextBlock>(), item => item.Text == "Line 2, Column 3");
+            Assert.Contains(footer.Children.OfType<TextBlock>(), item => item.Text == "Autosave on");
+        });
+    }
+
     [Theory]
     [InlineData(false, false, false)]
     [InlineData(true, false, false)]

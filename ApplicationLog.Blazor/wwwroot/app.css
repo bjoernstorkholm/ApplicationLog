@@ -220,6 +220,8 @@ h1, h2, h3, p { margin: 0; }
 }
 
 .log-preview { display: flex; flex-direction: column; height: 100%; }
+.editor-footer { display: flex; justify-content: space-between; gap: 1em; }
+.editor-footer [data-editor-position] { flex: none; }
 .log-status { flex: none; margin: 8px 8px 0; color: #172a2b; font: 13px/1.4 "Segoe UI", sans-serif; overflow-wrap: anywhere; }
 .log-preview .document-frame { flex: 1; min-height: 0; }
 .log-preview textarea {

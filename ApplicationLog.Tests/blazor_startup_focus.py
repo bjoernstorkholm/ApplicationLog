@@ -85,6 +85,12 @@ def verify_startup(page):
 
     first = archive.locator("..").get_by_role("button", name="log.txt", exact=False)
     first.click()
+    editor = page.get_by_role("textbox", name="Log contents")
+    editor.fill("One\nTwo")
+    expect(page.locator("[data-editor-position]")).to_have_text("Line 2, Column 4")
+    editor.press("Home")
+    expect(page.locator("[data-editor-position]")).to_have_text("Line 2, Column 1")
+    editor.fill("First")
     first.press("ArrowLeft")
     expect(archive).to_be_focused()
     expect(archive).to_have_attribute("aria-pressed", "true")

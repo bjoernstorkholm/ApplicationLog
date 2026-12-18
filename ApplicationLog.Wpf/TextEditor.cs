@@ -23,6 +23,7 @@ public sealed class TextEditor : UserControl
         TextWrapping = TextWrapping.Wrap,
         Margin = new Thickness(0, 8, 0, 0)
     };
+    private readonly TextBlock _position = new() { Margin = new Thickness(12, 8, 0, 0) };
     private readonly Button _reload = new()
     {
         Content = "Discard draft and reload",
@@ -41,14 +42,19 @@ public sealed class TextEditor : UserControl
         _entry = entry;
 
         DockPanel panel = new();
-        DockPanel.SetDock(_status, Dock.Bottom);
+        DockPanel footer = new();
+        DockPanel.SetDock(_position, Dock.Right);
+        footer.Children.Add(_position);
+        footer.Children.Add(_status);
+        DockPanel.SetDock(footer, Dock.Bottom);
         DockPanel.SetDock(_reload, Dock.Bottom);
         panel.Children.Add(_reload);
-        panel.Children.Add(_status);
+        panel.Children.Add(footer);
         panel.Children.Add(_editor);
         Content = panel;
 
         _saveTimer.Tick += (_, _) => SaveDraft();
+        _editor.SelectionChanged += (_, _) => UpdatePosition();
         _editor.TextChanged += OnTextChanged;
         _reload.Click += (_, _) => LoadText();
         LoadText();
@@ -130,7 +136,32 @@ public sealed class TextEditor : UserControl
         finally
         {
             _loading = false;
+            UpdatePosition();
         }
+    }
+
+    private void UpdatePosition()
+    {
+        _position.Visibility = _document is null ? Visibility.Collapsed : Visibility.Visible;
+        if (_document is null)
+            return;
+
+        ReadOnlySpan<char> prefix = _editor.Text.AsSpan(0, _editor.CaretIndex);
+        int line = 1;
+        int column = 1;
+        for (int i = 0; i < prefix.Length; i++)
+        {
+            if (prefix[i] is '\r' or '\n')
+            {
+                if (prefix[i] == '\r' && i + 1 < prefix.Length && prefix[i + 1] == '\n')
+                    i++;
+                line++;
+                column = 1;
+            }
+            else
+                column++;
+        }
+        _position.Text = $"Line {line}, Column {column}";
     }
 
     private void OnTextChanged(object sender, TextChangedEventArgs eventArgs)
@@ -138,6 +169,7 @@ public sealed class TextEditor : UserControl
         if (_loading || _document is null)
             return;
 
+        UpdatePosition();
         _pending = true;
         if (_conflict)
             return;
