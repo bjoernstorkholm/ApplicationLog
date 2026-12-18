@@ -3,7 +3,7 @@
     {
         <button type="button" class="tree-row folder" data-tree-path="@Entry.RelativePath" aria-expanded="@(_expanded ? "true" : "false")"
                 aria-pressed="@Selected" @onclick="ToggleFolder">
-            <span class="tree-icon" data-rejection="@(_hasRejection ? "true" : null)" title="@(_hasRejection ? "Rejection in a text file" : null)" aria-hidden="true">@(_expanded ? "▾" : "▸")</span>
+            <span class="tree-icon" data-rejection="@(Entry.IsRejected ? "true" : null)" title="@(Entry.IsRejected ? "Rejection in a text file" : null)" aria-hidden="true">@(_expanded ? "▾" : "▸")</span>
             <span><time class="tree-date" datetime="@Timestamp"><SearchHighlight Text="@Modified" Query="@Query" /></time> <SearchHighlight Text="@Entry.Name" Query="@Query" /></span>
         </button>
         @if (_expanded)
@@ -19,13 +19,10 @@
             else
             {
                 <ul class="tree branch">
-                    @foreach (FileEntry child in _children)
-                    {
-                        <TreeNode @key="child.RelativePath" Entry="child" SelectedPath="@SelectedPath"
+                    <TreeEntries Entries="_children" SelectedPath="@SelectedPath"
                                   FileRevision="FileRevision" ExpandedFolders="ExpandedFolders" SortByDate="SortByDate"
                                   SortDescending="SortDescending" SearchPaths="SearchPaths" Query="@Query"
                                   OnSelect="OnSelect" OnToggle="OnToggle" />
-                    }
                 </ul>
             }
         }

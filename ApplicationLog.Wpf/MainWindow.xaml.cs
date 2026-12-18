@@ -22,6 +22,8 @@ public partial class MainWindow : Window
 
     private readonly Library _library;
     private readonly string? _sessionPath;
+    private readonly object _rejectedGroup = new();
+    private readonly HashSet<string> _collapsedRejectionGroups = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _unloaded = new();
     private readonly object _folderMessage = new();
     private readonly object _emptyPreview;
@@ -200,8 +202,17 @@ public partial class MainWindow : Window
                     item.IsExpanded = true;
                 }
 
-                item = item.Items.OfType<TreeViewItem>().FirstOrDefault(child =>
+                TreeViewItem? group = item.Items.OfType<TreeViewItem>().FirstOrDefault(child => child.Tag == _rejectedGroup);
+                TreeViewItem? next = item.Items.OfType<TreeViewItem>().FirstOrDefault(child =>
                     child.Tag is Entry entry && entry.Path == relativePath);
+                if (next is null && group is not null)
+                {
+                    next = group.Items.OfType<TreeViewItem>().FirstOrDefault(child =>
+                        child.Tag is Entry entry && entry.Path == relativePath);
+                    if (next is not null)
+                        group.IsExpanded = true;
+                }
+                item = next;
                 if (item is null)
                     return;
             }
@@ -212,6 +223,13 @@ public partial class MainWindow : Window
 
     private void RestoreExpandedFolders(TreeViewItem item, HashSet<string> expanded)
     {
+        if (item.Tag == _rejectedGroup)
+        {
+            foreach (TreeViewItem child in item.Items.OfType<TreeViewItem>())
+                RestoreExpandedFolders(child, expanded);
+            return;
+        }
+
         if (item.Tag is not Entry { Folder: true } folder || !expanded.Contains(folder.Path))
             return;
 
@@ -227,10 +245,11 @@ public partial class MainWindow : Window
 
     private static IEnumerable<TreeViewItem> ExpandedItems(TreeViewItem item)
     {
-        if (!item.IsExpanded || item.Tag is not Entry { Folder: true })
+        if (!item.IsExpanded)
             yield break;
 
-        yield return item;
+        if (item.Tag is Entry { Folder: true })
+            yield return item;
         foreach (TreeViewItem child in item.Items.OfType<TreeViewItem>())
         foreach (TreeViewItem expanded in ExpandedItems(child))
             yield return expanded;
@@ -809,17 +828,8 @@ public partial class MainWindow : Window
         item.ContextMenuOpening += PositionTreeMenu;
         if (entry.Folder)
         {
-            if (_library.HasRejection(entry.Path))
-            {
-                item.Loaded += (_, _) =>
-                {
-                    if (item.Template.FindName("Expander", item) is System.Windows.Controls.Primitives.ToggleButton toggle)
-                    {
-                        toggle.Template = (ControlTemplate)FindResource("RejectedFolderExpander");
-                        toggle.ToolTip = "Rejection in a text file";
-                    }
-                };
-            }
+            if (entry.IsRejected || (entry.Path == "." && _library.HasRejection(".")))
+                MarkRejected(item);
             item.Items.Add(_unloaded);
             label.PreviewMouseLeftButtonDown += (_, e) =>
             {
@@ -846,6 +856,32 @@ public partial class MainWindow : Window
         return item;
     }
 
+    private void MarkRejected(TreeViewItem item)
+    {
+        item.Loaded += (_, _) =>
+        {
+            if (item.Template.FindName("Expander", item) is System.Windows.Controls.Primitives.ToggleButton toggle)
+            {
+                toggle.Template = (ControlTemplate)FindResource("RejectedFolderExpander");
+                toggle.ToolTip = "Rejection in a text file";
+            }
+        };
+    }
+
+    private IEnumerable<TreeViewItem> FolderRows(TreeViewItem parent)
+    {
+        foreach (TreeViewItem child in parent.Items.OfType<TreeViewItem>())
+        {
+            if (child.Tag == _rejectedGroup)
+            {
+                foreach (TreeViewItem folder in child.Items.OfType<TreeViewItem>())
+                    yield return folder;
+            }
+            else if (child.Tag is Entry { Folder: true })
+                yield return child;
+        }
+    }
+
     private void FolderExpanded(object sender, RoutedEventArgs e)
     {
         if (_updatingTree || e.OriginalSource is not TreeViewItem { Tag: Entry { Folder: true } entry } item)
@@ -857,7 +893,10 @@ public partial class MainWindow : Window
         {
             if (ItemsControl.ItemsControlFromItemContainer(item) is TreeViewItem parent)
             {
-                foreach (TreeViewItem sibling in parent.Items.OfType<TreeViewItem>())
+                if (parent.Tag == _rejectedGroup && ItemsControl.ItemsControlFromItemContainer(parent) is TreeViewItem owner)
+                    parent = owner;
+
+                foreach (TreeViewItem sibling in FolderRows(parent))
                 {
                     if (!ReferenceEquals(sibling, item))
                         sibling.IsExpanded = false;
@@ -887,14 +926,46 @@ public partial class MainWindow : Window
             if (children.Length == 0)
                 ShowFolderMessage(parent, _searchPaths is null ? "Empty folder" : "No matches");
             else
+            {
+                TreeViewItem? group = null;
                 foreach (Entry child in children)
-                    parent.Items.Add(CreateItem(child));
+                {
+                    if (child.IsRejected)
+                    {
+                        group ??= CreateRejectedGroup(entry.Path);
+                        group.Items.Add(CreateItem(child));
+                    }
+                    else
+                        parent.Items.Add(CreateItem(child));
+                }
+                if (group is not null)
+                    parent.Items.Add(group);
+            }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             parent.Items.Clear();
             ShowFolderMessage(parent, "This folder could not be read.");
         }
+    }
+
+    private TreeViewItem CreateRejectedGroup(string parentPath)
+    {
+        TreeViewItem group = new() { Header = "Rejected", Tag = _rejectedGroup,
+            IsExpanded = !_collapsedRejectionGroups.Contains(parentPath) };
+        MarkRejected(group);
+        group.Expanded += (_, args) =>
+        {
+            if (ReferenceEquals(args.OriginalSource, group))
+                _collapsedRejectionGroups.Remove(parentPath);
+        };
+        group.Collapsed += (_, args) =>
+        {
+            if (ReferenceEquals(args.OriginalSource, group))
+                _collapsedRejectionGroups.Add(parentPath);
+        };
+
+        return group;
     }
 
     private void ShowFolderMessage(TreeViewItem parent, string message)
@@ -977,6 +1048,9 @@ public partial class MainWindow : Window
     {
         TreeViewItem[] children = parent.Items.OfType<TreeViewItem>()
             .Where(item => item.Tag is Entry).ToArray();
+        TreeViewItem? group = parent.Items.OfType<TreeViewItem>().FirstOrDefault(item => item.Tag == _rejectedGroup);
+        if (group is not null)
+            SortChildren(group);
         if (children.Length == 0)
             return;
 
@@ -989,6 +1063,8 @@ public partial class MainWindow : Window
             parent.Items.Add(item);
             SortChildren(item);
         }
+        if (group is not null)
+            parent.Items.Add(group);
     }
 
     private static void RestoreVisibleSelection(TreeViewItem? parent, string? treePath)

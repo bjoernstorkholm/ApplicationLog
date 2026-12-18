@@ -9,6 +9,7 @@ export function attach(dialog, dotnet) {
     async function open(event, keyboard) {
         event.preventDefault();
         const row = event.target.closest("[data-tree-path]");
+        if (event.target.closest(".rejection-group > button")) return;
         const bounds = (row ?? tree).getBoundingClientRect();
         const x = keyboard ? bounds.left : event.clientX;
         const y = keyboard ? bounds.bottom : event.clientY;
@@ -33,6 +34,7 @@ export function attach(dialog, dotnet) {
     tree.addEventListener("dragend", () => { source = null; }, options);
 
     function destination(event) {
+        if (event.target.closest(".rejection-group > button")) return null;
         const row = event.target.closest("[data-tree-path]");
         return row ? (row.classList.contains("folder") ? row.dataset.treePath : null) : ".";
     }
