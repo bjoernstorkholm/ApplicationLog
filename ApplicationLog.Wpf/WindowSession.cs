@@ -13,6 +13,7 @@ internal sealed class WindowSession
     public int SortIndex { get; set; }
     public bool? SortDescending { get; set; }
     public string? SearchText { get; set; }
+    public string? FreeText { get; set; }
     public string? TreePathBeforeSearch { get; set; }
     public string[]? ExpandedFolders { get; set; }
     public string[]? FilteredExpandedFolders { get; set; }

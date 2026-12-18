@@ -2,8 +2,20 @@
 
 <header class="masthead">
     <h1>ApplicationLog</h1>
-    <button class="action" @onclick="Refresh">Refresh folders</button>
+    <div class="full-text-search">
+        <input aria-label="Search names and document text" title="Search names and document text" placeholder="Free text search"
+               value="@_state.FreeText" @oninput="FreeTextChanged" @ref="_freeTextInput" />
+        <button type="button" aria-label="Clear free text search" title="Clear free text search"
+                disabled="@string.IsNullOrEmpty(_state.FreeText)" @onclick="ClearFreeText">×</button>
+    </div>
 </header>
+@if (_restoringStartup || _searchDelay is not null || _refreshes > 0)
+{
+    <label class="startup-progress" role="status">
+        @(_restoringStartup ? "Restoring previous session…" : "Updating view…")
+        <progress aria-label="@(_restoringStartup ? "Restoring previous session" : "Updating view")"></progress>
+    </label>
+}
 
 <main class="workspace">
     <aside class="sidebar" aria-label="Application files">
@@ -20,11 +32,10 @@
                 </div>
             </div>
             <div class="tree-toolbar">
-                <label class="tree-search-label" for="tree-search">Search</label>
                 <div class="tree-search">
                     <input id="tree-search" type="search" value="@SearchText" @oninput="SearchChanged"
-                           @ref="_searchInput" placeholder="File or folder name" />
-                    <button id="tree-search-clear" type="button" aria-label="Clear search" title="Clear search"
+                           @ref="_searchInput" aria-label="Filter file and folder names" placeholder="Filter" />
+                    <button id="tree-search-clear" type="button" aria-label="Clear filter" title="Clear filter"
                             disabled="@string.IsNullOrEmpty(SearchText)" @onclick="ClearSearch">×</button>
                 </div>
                 <span id="tree-sort-label">Sort by</span>
@@ -79,7 +90,7 @@
                     {
                         <TreeNode @key="entry.RelativePath" Entry="entry" SelectedPath="@_state.SelectedTreePath"
                                   FileRevision="_fileRevision" ExpandedFolders="VisibleExpandedFolders" SortByDate="_state.SortByDate"
-                                  SortDescending="_state.SortDescending" SearchPaths="_searchPaths"
+                                  SortDescending="_state.SortDescending" SearchPaths="_searchPaths" Query="@Query"
                                   OnSelect="Select" OnToggle="ToggleFolder" />
                     }
                 </ul>
@@ -94,15 +105,15 @@
         {
             <div class="document-header">
                 <div class="pane-heading">
-                    <h2>@selected.Name</h2>
+                    <h2><SearchHighlight Text="@selected.Name" Query="@Query" /></h2>
                     @if (!selected.IsFolder && ApplicationFiles.CanOpenOnDesktop(selected.RelativePath))
                     {
                         <a class="path-link" href="#document-path" draggable="false" title="@FullPath(selected)"
-                           @onclick="OpenSelected" @onclick:preventDefault>@FullPath(selected)</a>
+                           @onclick="OpenSelected" @onclick:preventDefault><SearchHighlight Text="@FullPath(selected)" Query="@Query" /></a>
                     }
                     else
                     {
-                        <span class="path-text" title="@FullPath(selected)">@FullPath(selected)</span>
+                        <span class="path-text" title="@FullPath(selected)"><SearchHighlight Text="@FullPath(selected)" Query="@Query" /></span>
                     }
                 </div>
                 <div class="zoom-controls preview-zoom" role="group" aria-label="Document preview zoom">
@@ -132,6 +143,13 @@
                 {
                     <p>Folder · Last modified @document.Modified.ToString("g")</p>
                 }
+                else if (Query.Length > 0 && Applications.DocumentSearch.Supports(document.RelativePath)
+                    && !string.Equals(document.Name, "log.txt", StringComparison.OrdinalIgnoreCase))
+                {
+                    <div style="@ZoomStyle(_state.PreviewZoom)">
+                        <SearchDocument @key="(document.RelativePath, _fileRevision)" Path="@document.RelativePath" Query="@Query" />
+                    </div>
+                }
                 else if (type == "application/pdf")
                 {
                     <PdfPreview @key="document.RelativePath" RelativePath="@document.RelativePath" Zoom="_state.PreviewZoom" />
@@ -151,7 +169,7 @@
                 else if (string.Equals(document.Name, "log.txt", StringComparison.OrdinalIgnoreCase))
                 {
                     <LogPreview @key="document.RelativePath" RelativePath="@document.RelativePath"
-                                PreviewUrl="@url" PreviewStyle="@ZoomStyle(_state.PreviewZoom)" />
+                                Query="@Query" PreviewUrl="@url" PreviewStyle="@ZoomStyle(_state.PreviewZoom)" />
                 }
                 else if (type is not null)
                 {

@@ -11,6 +11,43 @@ import urllib.request
 from playwright.sync_api import expect, sync_playwright
 
 
+def verify_startup_progress(browser, url, root):
+    # Hold session interop until the browser has actually rendered the progress bar.
+    for unavailable in (False, True):
+        page = browser.new_page()
+        try:
+            page.goto(url)
+            query = page.get_by_role("searchbox")
+            query.fill("Archive")
+            page.wait_for_function("""() => Object.keys(localStorage).some(key =>
+                key.startsWith('ApplicationLog:session:') &&
+                JSON.parse(localStorage[key])?.state?.searchText === 'Archive')""")
+            requests = []
+            page.route("**/application-session.js", lambda route: requests.append(route))
+            with page.expect_request("**/application-session.js"):
+                page.reload(wait_until="domcontentloaded")
+            progress = page.get_by_role("progressbar", name="Restoring previous session")
+            expect(progress).to_be_visible()
+            panel = page.get_by_role("status").filter(has=progress)
+            for width, height in ((1100, 800), (720, 500)):
+                page.set_viewport_size({"width": width, "height": height})
+                box = panel.bounding_box()
+                assert abs(box["x"] + box["width"] / 2 - width / 2) <= 1
+                assert abs(box["y"] + box["height"] / 2 - height / 2) <= 1
+            assert progress.get_attribute("value") is None
+            if unavailable:
+                requests[0].abort()
+            else:
+                requests[0].continue_()
+            expect(progress).to_have_count(0)
+            expect(page.get_by_role("link", name=str(root), exact=True)).to_be_visible()
+            expect(query).to_have_value("" if unavailable else "Archive")
+            expect(page.locator('.tree-row[data-tree-path="Archive"]')).to_be_visible()
+            expect(page.locator('.tree-row[data-tree-path="Company"]')).to_have_count(1 if unavailable else 0)
+        finally:
+            page.close()
+
+
 def verify_startup(page):
     folder = page.locator(".tree-pane-scroll").get_by_role("button", name="Company", exact=False)
     nested = page.locator('.tree-row[data-tree-path="Company/Interview"]')
@@ -18,9 +55,12 @@ def verify_startup(page):
     for filtered in (False, True):
         if filtered:
             page.get_by_role("searchbox").fill("Interview")
-            expect(folder).to_have_attribute("aria-expanded", "false")
-        folder.click()
-        nested.click()
+            expect(page.locator('[data-tree-path="Archive"]')).to_have_count(0)
+            expect(folder).to_have_attribute("aria-expanded", "true")
+            expect(nested).to_have_attribute("aria-expanded", "true")
+        else:
+            folder.click()
+            nested.click()
         document.click()
         expect(document).to_have_attribute("aria-pressed", "true")
         page.wait_for_function(
@@ -65,7 +105,8 @@ def verify_startup(page):
         })"""
     )
     page.reload()
-    expect(nested).to_be_focused()
+    expect(document).to_be_focused()
+    expect(document).to_have_attribute("aria-pressed", "true")
     expect(page.get_by_role("heading", name="notes.txt")).to_be_visible()
 
     folder.click()
@@ -85,6 +126,12 @@ def verify_startup(page):
 
     first = archive.locator("..").get_by_role("button", name="log.txt", exact=False)
     first.click()
+    editor = page.get_by_role("textbox", name="Log contents")
+    editor.fill("One\nTwo")
+    expect(page.locator("[data-editor-position]")).to_have_text("Line 2, Column 4")
+    editor.press("Home")
+    expect(page.locator("[data-editor-position]")).to_have_text("Line 2, Column 1")
+    editor.fill("First")
     first.press("ArrowLeft")
     expect(archive).to_be_focused()
     expect(archive).to_have_attribute("aria-pressed", "true")
@@ -335,7 +382,12 @@ def main():
         (Path(root) / "zz-last.txt").touch()
         (archive / "log.txt").write_text("First", encoding="utf-8")
         (archive / "another.txt").write_text("Second", encoding="utf-8")
+        (archive / "decision.txt").write_text("AFSLAG", encoding="utf-8")
         (nested / "notes.txt").write_text("Fixture", encoding="utf-8")
+        # Set explicit times so these assertions also hold across a minute boundary.
+        for filename in ("row-0.txt", "row-1.txt"):
+            os.utime(Path(root) / filename, (946684800, 946684800))
+        os.utime(Path(root) / "row-2.txt", (946684860, 946684860))
         app = subprocess.Popen(
             ["dotnet", "run", "--project", "ApplicationLog.Blazor", "--no-launch-profile"],
             cwd=repo,
@@ -357,9 +409,31 @@ def main():
 
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+                verify_startup_progress(browser, url, root)
                 page = browser.new_page()
                 page.goto(url)
                 expect(page.get_by_role("link", name=root, exact=True)).to_be_visible()
+                query = page.get_by_label("Search names and document text")
+                query.fill("fixture")
+                expect(page.locator('[data-tree-path="Archive"]')).to_have_count(0)
+                page.locator('[data-tree-path="Company/Interview/notes.txt"]').click()
+                expect(page.locator(".search-document mark")).to_have_text("Fixture")
+                query.fill("NOTES")
+                expect(page.locator(".tree-row mark")).to_have_text("notes")
+                expect(page.locator(".document-header h2 mark")).to_have_text("notes")
+                query.fill("")
+                expect(page.locator(".document-frame")).to_be_visible()
+                expect(page.locator(".tree-row mark")).to_have_count(0)
+                page.close()
+                page = browser.new_page()
+                page.goto(url)
+                expect(page.get_by_role("link", name=root, exact=True)).to_be_visible()
+                flagged = page.locator('[data-tree-path="row-0.txt"]')
+                expect(flagged).to_have_css("color", "rgb(170, 24, 24)")
+                expect(flagged).to_have_attribute("title", "Other files in this folder share this modification minute.")
+                expect(page.locator('[data-tree-path="row-2.txt"]')).not_to_have_attribute("data-ats-alert", "true")
+                expect(page.locator('[data-tree-path="Archive"] .tree-icon')).to_have_css("color", "rgb(170, 24, 24)")
+                expect(page.locator('[data-tree-path="Company"] .tree-icon')).not_to_have_attribute("data-rejection", "true")
                 verify_startup(page)
                 verify_resize(page)
                 verify_company_upload(page, Path(root))

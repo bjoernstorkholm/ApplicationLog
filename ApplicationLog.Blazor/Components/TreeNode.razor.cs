@@ -18,8 +18,11 @@ public partial class TreeNode
     [Parameter] public EventCallback<FileEntry> OnSelect { get; set; }
     [Parameter] public EventCallback<FileEntry> OnToggle { get; set; }
 
+    [Parameter] public string Query { get; set; } = "";
     [Parameter] public int FileRevision { get; set; }
 
+    private int? _rejectionRevision;
+    private bool _hasRejection;
     private int _loadedRevision;
     private FileEntry[] _children = [];
     private bool _expanded;
@@ -39,6 +42,12 @@ public partial class TreeNode
 
     protected override void OnParametersSet()
     {
+        if (Entry.IsFolder && _rejectionRevision != FileRevision)
+        {
+            _hasRejection = Files.Library.HasRejection(Entry.RelativePath);
+            _rejectionRevision = FileRevision;
+        }
+
         bool expanded = Entry.IsFolder && ExpandedFolders.Contains(Entry.RelativePath);
         bool loadChildren = expanded && (!_expanded || _loadedRevision != FileRevision || _loadedSortByDate != SortByDate ||
             _loadedSortDescending != SortDescending || !ReferenceEquals(_loadedSearchPaths, SearchPaths));
@@ -53,8 +62,7 @@ public partial class TreeNode
         _error = null;
         try
         {
-            FileEntry[] children = Files.List(Entry.RelativePath, SortByDate, SortDescending);
-            _children = ApplicationFiles.FilterBySearchPaths(children, SearchPaths);
+            _children = Files.List(Entry.RelativePath, SortByDate, SortDescending, SearchPaths);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

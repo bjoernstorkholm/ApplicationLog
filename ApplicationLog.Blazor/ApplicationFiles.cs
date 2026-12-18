@@ -3,7 +3,10 @@ using Applications;
 
 namespace ApplicationLog;
 
-public sealed record FileEntry(string Name, string RelativePath, bool IsFolder, DateTime Modified = default);
+public sealed record FileEntry(string Name, string RelativePath, bool IsFolder, DateTime Modified = default)
+{
+    public string? Alert { get; init; }
+}
 
 public sealed class ApplicationFiles(string root)
 {
@@ -17,14 +20,20 @@ public sealed class ApplicationFiles(string root)
 
     internal Library Library { get; } = new(root);
 
-    public FileEntry[] List(string relativePath, bool sortByDate = false, bool? descending = null)
+    public FileEntry[] List(string relativePath, bool sortByDate = false, bool? descending = null, IReadOnlySet<string>? searchPaths = null)
     {
         DirectoryInfo directory = new DirectoryInfo(Resolve(relativePath));
-        IOrderedEnumerable<FileEntry> entries = directory.EnumerateFileSystemInfos()
-            .Where(entry => (entry.Attributes & FileAttributes.ReparsePoint) == 0)
+        FileSystemInfo[] siblings = directory.EnumerateFileSystemInfos()
+            .Where(entry => (entry.Attributes & FileAttributes.ReparsePoint) == 0).ToArray();
+        HashSet<long> minutes = FileAlerts.SharedMinutes(siblings);
+        IOrderedEnumerable<FileEntry> entries = siblings
+            .Where(entry => searchPaths is null || searchPaths.Contains(Path.GetRelativePath(Root, entry.FullName)))
             .Select(entry => new FileEntry(entry.Name, Path.GetRelativePath(Root, entry.FullName),
                 entry is DirectoryInfo, entry is DirectoryInfo folder
-                    ? FolderModification.GetLastWriteTime(folder) : entry.LastWriteTime))
+                    ? FolderModification.GetLastWriteTime(folder) : entry.LastWriteTime)
+            {
+                Alert = Library.Alerts.For(Library, entry, minutes)
+            })
             .OrderByDescending(entry => !entry.IsFolder &&
                 string.Equals(entry.Name, "log.txt", StringComparison.OrdinalIgnoreCase))
             .ThenByDescending(entry => entry.IsFolder);
@@ -47,7 +56,7 @@ public sealed class ApplicationFiles(string root)
     internal static FileEntry[] FilterBySearchPaths(FileEntry[] entries, IReadOnlySet<string>? paths) =>
         paths is null ? entries : entries.Where(entry => paths.Contains(entry.RelativePath)).ToArray();
 
-    public HashSet<string> SearchTree(string query) => DirectoryNameSearch.Find(Resolve(""), query);
+    public HashSet<string> SearchTree(string query, string freeText = "", CancellationToken cancellationToken = default) => DirectoryNameSearch.Find(Resolve(""), query, freeText, cancellationToken);
 
     public int CountFolders() =>
         Directory.EnumerateDirectories(Resolve(""), "*", new EnumerationOptions

@@ -25,6 +25,7 @@ public partial class Home : IAsyncDisposable
     private readonly HashSet<string> _expandedFolders = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _searchExpandedFolders = new(StringComparer.OrdinalIgnoreCase);
     private ElementReference _searchInput;
+    private ElementReference _freeTextInput;
     private HashSet<string>? _searchPaths;
     private string? _searchError;
     private CancellationTokenSource? _searchDelay;
@@ -49,12 +50,16 @@ public partial class Home : IAsyncDisposable
     private bool _revealTreeSelection;
 
     private FileEntry[] VisibleEntries => ApplicationFiles.FilterBySearchPaths(_entries, _searchPaths);
+
+    private string Query => (_state.FreeText ?? "").Trim();
+    private bool Searching => Query.Length > 0 || !string.IsNullOrWhiteSpace(SearchText);
     private string SearchText => _state.SearchText ?? "";
     private bool SortDescending => _state.SortDescending ?? _state.SortByDate;
     private IReadOnlySet<string> VisibleExpandedFolders =>
         _searchPaths is null ? _expandedFolders : _searchExpandedFolders;
 
-    protected override void OnInitialized() => ReadRoot();
+    private bool _restoringStartup = true;
+    private int _refreshes;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -66,10 +71,9 @@ public partial class Home : IAsyncDisposable
                 _sessionModule = await JS.InvokeAsync<IJSObjectReference>("import", "./application-session.js");
                 BrowserSession? saved = await _sessionModule.InvokeAsync<BrowserSession?>("load", Files.Root);
                 if (saved is not null)
-                    Restore(saved);
-
-                // The expanded branches and selected preview need to exist before restoring scroll.
-                StateHasChanged();
+                    await Restore(saved);
+                else
+                    ReadRoot();
 
                 return;
             }
@@ -104,6 +108,16 @@ public partial class Home : IAsyncDisposable
         catch (JSException)
         {
             // Browser storage can be unavailable without preventing browsing.
+            if (firstRender)
+                ReadRoot();
+        }
+        finally
+        {
+            if (firstRender && !_disposed)
+            {
+                _restoringStartup = false;
+                StateHasChanged();
+            }
         }
     }
 
@@ -131,31 +145,75 @@ public partial class Home : IAsyncDisposable
         }
     }
 
-    private void Restore(BrowserSession saved)
+    private async Task Restore(BrowserSession saved)
     {
         _state = saved;
         _state.TreeZoom = Math.Clamp(saved.TreeZoom, MinZoom, MaxZoom);
         _state.PreviewZoom = Math.Clamp(saved.PreviewZoom, MinZoom, MaxZoom);
         _expandedFolders.UnionWith(saved.ExpandedFolders ?? []);
         ReadRoot();
-        ApplySearch();
+        if (!await QueueSearch(debounce: false))
+            return;
+
         SetTreeSelection(TryDescribe(saved.SelectedTreePath));
         RestoreSearchExpansion(saved.SearchExpandedFolders);
         _selected = TryDescribe(saved.PreviewPath);
         _state.PreviewPath = _selected?.RelativePath;
+        if (_selected is { IsFolder: false } document)
+        {
+            RevealPreviewDocument(document);
+
+            _focusTreeSelection = true;
+        }
+    }
+
+    private void RevealPreviewDocument(FileEntry document)
+    {
+        SetTreeSelection(document);
+        HashSet<string> expanded = _searchPaths is null ? _expandedFolders : _searchExpandedFolders;
+        _searchPaths?.Add(document.RelativePath);
+        string? parent = Path.GetDirectoryName(document.RelativePath);
+        while (!string.IsNullOrEmpty(parent))
+        {
+            expanded.Add(parent);
+            _searchPaths?.Add(parent);
+            parent = Path.GetDirectoryName(parent);
+        }
+
+        _revealTreeSelection = true;
     }
 
     private void StartWatching() =>
         _folderWatcher ??= FolderWatcher.TryStart(Files.Root, () => _ = InvokeAsync(RefreshWatchedTree));
 
-    private void RefreshWatchedTree()
+    private Task RefreshWatchedTree() => WithRefreshProgress(RefreshWatchedViewAsync);
+
+    private async Task WithRefreshProgress(Func<Task> refresh)
+    {
+        _refreshes++;
+        try
+        {
+            StateHasChanged();
+            await Task.Yield();
+            if (!_disposed)
+                await refresh();
+        }
+        finally
+        {
+            _refreshes--;
+            if (!_disposed)
+                StateHasChanged();
+        }
+    }
+
+    private async Task RefreshWatchedViewAsync()
     {
         if (_disposed)
             return;
 
         ReadRoot();
-        if (_searchDelay is null && !string.IsNullOrWhiteSpace(SearchText))
-            ApplySearch(preserveExpansion: true);
+        if (_searchDelay is null && Searching)
+            await QueueSearch(debounce: false, preserveExpansion: true);
 
         if (_state.SelectedTreePath is not null && TryDescribe(_state.SelectedTreePath) is null)
         {
@@ -167,7 +225,7 @@ public partial class Home : IAsyncDisposable
         StateHasChanged();
     }
 
-    private void TreeEdited()
+    private async Task TreeEdited()
     {
         if (_selected is not null && TryDescribe(_selected.RelativePath) is null)
         {
@@ -176,10 +234,12 @@ public partial class Home : IAsyncDisposable
             _savePending = true;
         }
 
-        RefreshWatchedTree();
+        await RefreshWatchedTree();
     }
 
-    private void Refresh()
+    private Task Refresh() => WithRefreshProgress(RefreshViewAsync);
+
+    private async Task RefreshViewAsync()
     {
         StartWatching();
         _rootError = null;
@@ -188,7 +248,9 @@ public partial class Home : IAsyncDisposable
         _treeVersion++;
         _searchDelay?.Cancel();
         ReadRoot();
-        ApplySearch();
+        if (!await QueueSearch(debounce: false))
+            return;
+
         SetTreeSelection(TryDescribe(_state.SelectedTreePath));
         _selected = TryDescribe(_state.PreviewPath);
         _state.PreviewPath = _selected?.RelativePath;
@@ -243,85 +305,110 @@ public partial class Home : IAsyncDisposable
         }
     }
 
-    private async Task SearchChanged(ChangeEventArgs args)
+    private Task SearchChanged(ChangeEventArgs args)
     {
         _state.SearchText = args.Value as string ?? "";
         _savePending = true;
+        return QueueSearch(cleared: _state.SearchText.Length == 0);
+    }
+
+    private Task FreeTextChanged(ChangeEventArgs args)
+    {
+        _state.FreeText = args.Value as string ?? "";
+        _savePending = true;
+
+        return QueueSearch(cleared: _state.FreeText.Length == 0);
+    }
+
+    private async Task<bool> QueueSearch(bool debounce = true, bool preserveExpansion = false, bool cleared = false)
+    {
         _searchDelay?.Cancel();
         using CancellationTokenSource delay = new();
         _searchDelay = delay;
         try
         {
-            if (!string.IsNullOrWhiteSpace(SearchText))
-                await Task.Delay(250, delay.Token);
 
-            ApplySearch();
+            HashSet<string>? matches = null;
+            if (Searching && _rootError is null)
+            {
+                StateHasChanged();
+                if (debounce)
+                    await Task.Delay(250, delay.Token);
+
+                string name = SearchText.Trim();
+                string query = Query;
+                matches = await Task.Run(() => Files.SearchTree(name, query, delay.Token), delay.Token);
+                delay.Token.ThrowIfCancellationRequested();
+            }
+            if (cleared && !Searching)
+            {
+                StateHasChanged();
+                await Task.Yield();
+                delay.Token.ThrowIfCancellationRequested();
+            }
+            ApplySearch(preserveExpansion, matches, cleared);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (!delay.IsCancellationRequested)
+                _searchError = "The Applications folder could not be searched.";
         }
         catch (OperationCanceledException) when (delay.IsCancellationRequested)
         {
+            return false;
         }
         finally
         {
             if (ReferenceEquals(_searchDelay, delay))
                 _searchDelay = null;
         }
+
+        return !delay.IsCancellationRequested;
     }
 
-    private async Task ClearSearch()
+    private Task ClearFreeText() => FreeTextChanged(new ChangeEventArgs { Value = "" });
+
+    private Task ClearSearch() => SearchChanged(new ChangeEventArgs { Value = "" });
+
+    private void ApplySearch(bool preserveExpansion, HashSet<string>? result, bool cleared)
     {
-        await SearchChanged(new ChangeEventArgs { Value = "" });
-        await _searchInput.FocusAsync();
-    }
-
-    private void ApplySearch(bool preserveExpansion = false)
-    {
-        if (string.IsNullOrWhiteSpace(SearchText) && _searchPaths is not null)
-        {
-            if (_state.SelectedTreePath is string selection && _searchPaths.Contains(selection))
-            {
-                string? parent = Path.GetDirectoryName(selection);
-                if (_searchExpandedFolders.Contains(selection))
-                {
-                    _expandedFolders.RemoveWhere(path =>
-                        !string.Equals(path, selection, StringComparison.OrdinalIgnoreCase) &&
-                        !selection.StartsWith(path + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) &&
-                        !path.StartsWith(selection + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
-                    _expandedFolders.Add(selection);
-                }
-                else if (parent is not null && _searchExpandedFolders.Contains(parent))
-                {
-                    // A selected result inside an expanded folder should replace the old branch too.
-                    _expandedFolders.Clear();
-                }
-
-                while (!string.IsNullOrEmpty(parent))
-                {
-                    _expandedFolders.Add(parent);
-                    parent = Path.GetDirectoryName(parent);
-                }
-
-                _state.ExpandedFolders = _expandedFolders.ToArray();
-            }
-
-            _revealTreeSelection = true;
-        }
-
         if (!preserveExpansion)
             _searchExpandedFolders.Clear();
 
-        _searchPaths = null;
         _searchError = null;
-        if (_rootError is not null || string.IsNullOrWhiteSpace(SearchText))
+        _searchPaths = result;
+        if (cleared)
+        {
+            HashSet<string> expanded = Searching ? _searchExpandedFolders : _expandedFolders;
+            expanded.Clear();
+            FileEntry? active = TryDescribe(_state.SelectedTreePath) ?? _selected;
+            if (active is not null)
+            {
+                SetTreeSelection(active);
+                result?.Add(active.RelativePath);
+                string? folder = active.IsFolder ? active.RelativePath : Path.GetDirectoryName(active.RelativePath);
+                while (!string.IsNullOrEmpty(folder))
+                {
+                    expanded.Add(folder);
+                    result?.Add(folder);
+                    folder = Path.GetDirectoryName(folder);
+                }
+                _focusTreeSelection = true;
+                _revealTreeSelection = true;
+            }
+            _state.ExpandedFolders = _expandedFolders.ToArray();
+            return;
+        }
+        if (_rootError is not null || !Searching)
             return;
 
-        try
-        {
-            _searchPaths = Files.SearchTree(SearchText.Trim());
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            _searchError = "The Applications folder could not be searched.";
-        }
+        if (result is not null && Query.Length > 0 && !preserveExpansion)
+            foreach (string path in result)
+                if (Path.GetDirectoryName(path) is { Length: > 0 } parent)
+                    _searchExpandedFolders.Add(parent);
+
+        if (result is not null && !string.IsNullOrWhiteSpace(SearchText) && _selected is { IsFolder: false } document)
+            RevealPreviewDocument(document);
     }
 
     private void ToggleFolder(FileEntry folder)

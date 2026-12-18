@@ -11,6 +11,48 @@ namespace ApplicationLog.Tests;
 
 public sealed class WpfTreeSearchTests
 {
+    [Fact]
+    public void TextEditorShowsLogicalPositionAlongsideSaveStatus()
+    {
+        using TestDirectory fixture = new();
+        fixture.CreateText("log.txt", "First\r\nSecond");
+        Library library = new(fixture.Path);
+        RunOnStaThread(() =>
+        {
+            TextEditor control = new(library, library.Describe("log.txt"));
+            DockPanel panel = Assert.IsType<DockPanel>(control.Content);
+            TextBox editor = Assert.Single(panel.Children.OfType<TextBox>());
+            DockPanel footer = Assert.Single(panel.Children.OfType<DockPanel>());
+            editor.CaretIndex = 9;
+            Assert.Contains(footer.Children.OfType<TextBlock>(), item => item.Text == "Line 2, Column 3");
+            Assert.Contains(footer.Children.OfType<TextBlock>(), item => item.Text == "Autosave on");
+        });
+    }
+
+    [Fact]
+    public void RejectedFolderUsesRedExpanderTemplate()
+    {
+        using TestDirectory fixture = new();
+        fixture.CreateText(Path.Combine("Company", "response.txt"), "Rejected");
+        RunOnStaThread(() =>
+        {
+            MainWindow window = new(new Library(fixture.Path), Path.Combine(fixture.Path, "session.json"));
+            try
+            {
+                window.Show();
+                window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                TreeView tree = Assert.IsType<TreeView>(window.FindName("FileTree"));
+                TreeViewItem folder = FindItem(Root(tree), "Company");
+                ToggleButton toggle = Assert.IsType<ToggleButton>(folder.Template.FindName("Expander", folder));
+                Assert.Same(window.FindResource("RejectedFolderExpander"), toggle.Template);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
     [Theory]
     [InlineData(false, false, false)]
     [InlineData(true, false, false)]
@@ -20,12 +62,11 @@ public sealed class WpfTreeSearchTests
     [InlineData(true, false, true)]
     [InlineData(false, true, true)]
     [InlineData(true, true, true)]
-    public void StartupRestoresVisibleSelectionOrFocusesExpandedFolder(bool filtered, bool topLevel, bool savedFileVisible)
+    public void StartupSelectsAndFocusesThePreviewedDocument(bool filtered, bool topLevel, bool savedFileVisible)
     {
         using TestDirectory fixtures = new();
         string folderPath = topLevel ? "Report" : Path.Combine("Report", "2026");
         string filePath = Path.Combine(folderPath, "Report.txt");
-        string expectedSelection = savedFileVisible ? filePath : folderPath;
         string previewPath = Path.Combine("Archive", "old.txt");
         fixtures.CreateText(previewPath, "Saved preview");
         fixtures.CreateText(Path.Combine(folderPath, "Report.txt"), "");
@@ -49,28 +90,195 @@ public sealed class WpfTreeSearchTests
                 window.Show();
                 DateTime deadline = DateTime.UtcNow.AddSeconds(5);
                 while (tree.SelectedItem is not TreeViewItem { IsKeyboardFocused: true } item ||
-                    item.Tag is not Entry entry || entry.Path != expectedSelection)
+                    item.Tag is not Entry entry || entry.Path != previewPath)
                 {
-                    Assert.True(DateTime.UtcNow < deadline, "The restored folder did not receive selection and keyboard focus.");
+                    Assert.True(DateTime.UtcNow < deadline, $"Expected {previewPath}. Selected {((tree.SelectedItem as TreeViewItem)?.Tag as Entry)?.Path}, focus {(Keyboard.FocusedElement as TreeViewItem)?.Tag}, preview {((TextBlock)window.FindName("DocumentName")).Text}.");
                     Thread.Sleep(20);
                     window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
                 }
 
                 window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
-                TreeViewItem report = FindItem(Root(tree), "Report");
-                TreeViewItem folder = topLevel ? report : FindItem(report, "Report", "2026");
-                Assert.True(folder.IsExpanded);
-                Assert.Same(savedFileVisible ? FindItem(folder, filePath) : folder, tree.SelectedItem);
-                FrameworkElement header = Assert.IsAssignableFrom<FrameworkElement>(folder.Header);
+                TreeViewItem archive = FindItem(Root(tree), "Archive");
+                Assert.True(archive.IsExpanded);
+                TreeViewItem documentRow = FindItem(archive, previewPath);
+                Assert.Same(documentRow, tree.SelectedItem);
+                Assert.True(documentRow.IsKeyboardFocused);
+                FrameworkElement header = Assert.IsAssignableFrom<FrameworkElement>(documentRow.Header);
                 double headerTop = header.TranslatePoint(new Point(), tree).Y;
                 Assert.InRange(headerTop, 0d, tree.ActualHeight - header.ActualHeight);
                 TextBlock document = Assert.IsType<TextBlock>(window.FindName("DocumentName"));
-                bool expectPreview = savedFileVisible || !topLevel;
-                Assert.Equal(expectPreview, document.IsVisible);
-                Border uploadPane = Assert.IsType<Border>(window.FindName("CompanyUploadPane"));
-                Assert.Equal(!savedFileVisible, uploadPane.IsVisible);
-                if (expectPreview)
-                    Assert.Equal("old.txt", document.Text);
+                Assert.True(document.IsVisible);
+                Assert.Equal("old.txt", document.Text);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
+    public void FirstLaunchSkipsRestoreProgressAndListsDocuments()
+    {
+        using TestDirectory documents = new();
+        using TestDirectory settings = new();
+        documents.CreateText("first.txt", "Example");
+        RunOnStaThread(() =>
+        {
+            MainWindow window = new(new Library(documents.Path), Path.Combine(settings.Path, "session.json"));
+            try
+            {
+                window.Show();
+                Border progress = Assert.IsType<Border>(window.FindName("StartupProgress"));
+                Assert.Equal(Visibility.Collapsed, progress.Visibility);
+                TreeView tree = Assert.IsType<TreeView>(window.FindName("FileTree"));
+                Assert.True(FindItem(Root(tree), "first.txt").IsVisible);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
+    public void ClosingDuringRestorePreservesTheSavedSession()
+    {
+        using TestDirectory documents = new();
+        using TestDirectory settings = new();
+        string path = Path.Combine(settings.Path, "session.json");
+        documents.CreateText("notes.txt", "Example");
+        new WindowSession { PreviewPath = "notes.txt", FreeText = "Example" }.Save(path);
+        byte[] saved = File.ReadAllBytes(path);
+        RunOnStaThread(() =>
+        {
+            MainWindow window = new(new Library(documents.Path), path);
+            window.Show();
+            try
+            {
+                Border progress = Assert.IsType<Border>(window.FindName("StartupProgress"));
+                Grid content = Assert.IsType<Grid>(window.Content);
+                Assert.True(progress.IsVisible);
+                foreach (double width in new[] { 980d, 760d })
+                {
+                    window.Width = width;
+                    window.Height = width * .7;
+                    window.UpdateLayout();
+                    Point center = progress.TranslatePoint(new Point(progress.ActualWidth / 2, progress.ActualHeight / 2), content);
+                    Assert.InRange(Math.Abs(center.X - content.ActualWidth / 2), 0, 1);
+                    Assert.InRange(Math.Abs(center.Y - content.ActualHeight / 2), 0, 1);
+                }
+            }
+            finally
+            {
+                window.Close();
+            }
+            window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            Assert.Equal(saved, File.ReadAllBytes(path));
+        });
+    }
+
+    [Fact]
+    public void FreeTextOnlySearchRestoresInputAndResultsAfterClosing()
+    {
+        using TestDirectory documents = new();
+        using TestDirectory settings = new();
+        documents.CreateText("match.txt", "a needle");
+        documents.CreateText("other.txt", "unrelated");
+        string sessionPath = Path.Combine(settings.Path, "session.json");
+        RunOnStaThread(() =>
+        {
+            MainWindow first = new(new Library(documents.Path), sessionPath);
+            first.Show();
+            Assert.IsType<TextBox>(first.FindName("FreeTextSearch")).Text = "needle";
+            first.Close();
+
+            MainWindow reopened = new(new Library(documents.Path), sessionPath);
+            try
+            {
+                Border progress = Assert.IsType<Border>(reopened.FindName("StartupProgress"));
+                Assert.Equal(Visibility.Visible, progress.Visibility);
+                reopened.Show();
+                DateTime restoreDeadline = DateTime.UtcNow.AddSeconds(10);
+                while (progress.Visibility == Visibility.Visible)
+                {
+                    Assert.True(DateTime.UtcNow < restoreDeadline, "Startup progress did not finish.");
+                    reopened.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                }
+                Assert.Equal("needle", Assert.IsType<TextBox>(reopened.FindName("FreeTextSearch")).Text);
+                TreeView tree = Assert.IsType<TreeView>(reopened.FindName("FileTree"));
+                Root(tree).IsExpanded = true;
+                DateTime deadline = DateTime.UtcNow.AddSeconds(10);
+                while (Root(tree).Items.OfType<TreeViewItem>().Any(item => item.Tag is Entry { Name: "other.txt" }))
+                {
+                    Assert.True(DateTime.UtcNow < deadline, "The saved free-text filter was not applied.");
+                    Thread.Sleep(20);
+                    reopened.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                }
+                FindItem(Root(tree), "match.txt");
+            }
+            finally
+            {
+                reopened.Close();
+            }
+        });
+    }
+
+    [Fact]
+    public void FreeTextFindsDocumentContentsAndMarksMatchingRuns()
+    {
+        using TestDirectory fixture = new();
+        fixture.CreateText("Company/note.txt", "Before Needle after NEEDLE");
+        fixture.CreateText("Other.txt", "No match");
+        RunOnStaThread(() =>
+        {
+            MainWindow window = new(new Library(fixture.Path), null);
+            try
+            {
+                window.Show();
+                TreeView tree = Assert.IsType<TreeView>(window.FindName("FileTree"));
+                TextBox search = Assert.IsType<TextBox>(window.FindName("FreeTextSearch"));
+                search.Text = "needle";
+                DateTime deadline = DateTime.UtcNow.AddSeconds(10);
+                while (Root(tree).Items.OfType<TreeViewItem>().Any(item => item.Tag is Entry { Name: "Other.txt" }))
+                {
+                    Assert.True(DateTime.UtcNow < deadline);
+                    Thread.Sleep(20);
+                    window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                }
+                TreeViewItem folder = FindItem(Root(tree), "Company");
+                FindItem(folder, "Company", "note.txt").IsSelected = true;
+                ContentControl pane = Assert.IsType<ContentControl>(window.FindName("PreviewPane"));
+                ScrollViewer scroll = Assert.IsType<ScrollViewer>(pane.Content);
+                TextBlock text = Assert.IsType<TextBlock>(scroll.Content);
+                System.Windows.Documents.Span span = Assert.IsType<System.Windows.Documents.Span>(Assert.Single(text.Inlines));
+                Assert.Equal(["Needle", "NEEDLE"], span.Inlines.OfType<System.Windows.Documents.Run>()
+                    .Where(run => run.Background == System.Windows.Media.Brushes.Yellow).Select(run => run.Text));
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
+    public void SameMinuteFileRowsShowTheAlertReasonAndRedText()
+    {
+        using TestDirectory fixture = new();
+        DateTime minute = new(2026, 12, 10, 12, 30, 0, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(fixture.CreateText("first.txt", ""), minute);
+        File.SetLastWriteTimeUtc(fixture.CreateText("second.txt", ""), minute.AddSeconds(12));
+
+        RunOnStaThread(() =>
+        {
+            MainWindow window = new(new Library(fixture.Path), sessionPath: null);
+            try
+            {
+                TreeView tree = Assert.IsType<TreeView>(window.FindName("FileTree"));
+                TextBlock label = Assert.IsType<TextBlock>(FindItem(Root(tree), "first.txt").Header);
+                Assert.Equal(System.Windows.Media.Brushes.Firebrick, label.Foreground);
+                Assert.Equal("Other files in this folder share this modification minute.", label.ToolTip);
             }
             finally
             {
@@ -296,18 +504,65 @@ public sealed class WpfTreeSearchTests
         });
     }
 
+    [Theory]
+    [InlineData("notes")]
+    [InlineData("other")]
+    public void FilteringKeepsPreviewSelectedAndKeyboardFocusInFilter(string filterText)
+    {
+        using TestDirectory documents = new();
+        documents.CreateText("Archive/notes.txt", "Preview");
+        documents.CreateText("other.txt", "Other");
+        documents.CreateText("unrelated.txt", "");
+        RunOnStaThread(() =>
+        {
+            MainWindow window = new(new Library(documents.Path), null);
+            try
+            {
+                window.Show();
+                TreeView tree = Assert.IsType<TreeView>(window.FindName("FileTree"));
+                TreeViewItem folder = FindItem(Root(tree), "Archive");
+                folder.IsExpanded = true;
+                FindItem(folder, "Archive", "notes.txt").IsSelected = true;
+                TextBox filter = Assert.IsType<TextBox>(window.FindName("TreeSearch"));
+                window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                filter.Focus();
+                filter.Text = filterText;
+                DateTime deadline = DateTime.UtcNow.AddSeconds(10);
+                while (Root(tree).Items.OfType<TreeViewItem>().Any(item => item.Tag is Entry { Name: "unrelated.txt" }))
+                {
+                    Assert.True(DateTime.UtcNow < deadline);
+                    Thread.Sleep(20);
+                    window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                }
+
+                folder = FindItem(Root(tree), "Archive");
+                Assert.True(folder.IsExpanded);
+                Assert.Same(FindItem(folder, "Archive", "notes.txt"), tree.SelectedItem);
+                Assert.Equal("notes.txt", Assert.IsType<TextBlock>(window.FindName("DocumentName")).Text);
+                Assert.True(filter.IsKeyboardFocused);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
     [Fact]
     public void ClearingSearchAfterSelectingAFileKeepsAndRevealsOnlyItsBranch()
     {
         using TestDirectory fixtures = new();
         fixtures.CreateText("Archive/old.txt", "");
         fixtures.CreateText("Report/2026/selected.txt", "");
+        fixtures.CreateText("unrelated.txt", "");
 
         RunOnStaThread(() =>
         {
             MainWindow window = new(new Library(fixtures.Path), sessionPath: null);
             try
             {
+                window.Show();
+                window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
                 TreeView tree = Assert.IsType<TreeView>(window.FindName("FileTree"));
                 TextBox search = Assert.IsType<TextBox>(window.FindName("TreeSearch"));
                 Button clear = Assert.IsType<Button>(window.FindName("ClearSearchButton"));
@@ -318,7 +573,7 @@ public sealed class WpfTreeSearchTests
 
                 search.Text = "Report";
                 DateTime deadline = DateTime.UtcNow.AddSeconds(5);
-                while (Root(tree).Items.OfType<TreeViewItem>().Any(item => item.Tag is Entry { Name: "Archive" }))
+                while (Root(tree).Items.OfType<TreeViewItem>().Any(item => item.Tag is Entry { Name: "unrelated.txt" }))
                 {
                     Assert.True(DateTime.UtcNow < deadline, "The search did not filter the tree.");
                     Thread.Sleep(20);
@@ -331,8 +586,6 @@ public sealed class WpfTreeSearchTests
                 year.IsExpanded = true;
                 FindItem(year, "Report", "2026", "selected.txt").IsSelected = true;
 
-                object? revealed = null;
-                tree.RequestBringIntoView += (_, args) => revealed = args.TargetObject;
                 clear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
 
@@ -344,7 +597,9 @@ public sealed class WpfTreeSearchTests
                 Assert.True(year.IsExpanded);
                 TreeViewItem file = FindItem(year, "Report", "2026", "selected.txt");
                 Assert.Same(file, tree.SelectedItem);
-                Assert.Same(file.Header, revealed);
+                Assert.True(file.IsKeyboardFocused);
+                FrameworkElement header = Assert.IsAssignableFrom<FrameworkElement>(file.Header);
+                Assert.InRange(header.TranslatePoint(new Point(), tree).Y, 0, tree.ActualHeight - header.ActualHeight);
             }
             finally
             {

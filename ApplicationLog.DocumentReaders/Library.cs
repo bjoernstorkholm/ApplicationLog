@@ -2,6 +2,8 @@ namespace Applications;
 
 public sealed record Entry(string Path, string Name, bool Folder, DateTime Modified)
 {
+    public string? Alert { get; init; }
+
     internal string DeletePrompt => (Folder ? $"Delete folder “{Name}” and all its contents?" : $"Delete file “{Name}”?") +
         Environment.NewLine + Path;
 
@@ -23,6 +25,8 @@ public enum TreeSortOrder
 
 public sealed class Library(string root)
 {
+    internal FileAlerts Alerts { get; } = new();
+    private readonly Dictionary<string, (long Length, DateTime Write, bool Rejected)> _rejectionCache = new();
     private readonly object _textSaveLock = new();
 
     public string Root { get; } = Path.GetFullPath(root);
@@ -40,15 +44,23 @@ public sealed class Library(string root)
         return new Entry(path, Path.GetFileName(Path.TrimEndingDirectorySeparator(fullPath)), isFolder, modified);
     }
 
-    public Entry[] List(string path, TreeSortOrder sortOrder = TreeSortOrder.Name, bool? descending = null) =>
-        SortEntries(new DirectoryInfo(Resolve(path))
-            .EnumerateFileSystemInfos("*", new EnumerationOptions
-            {
-                AttributesToSkip = FileAttributes.ReparsePoint
-            })
+    public Entry[] List(string path, TreeSortOrder sortOrder = TreeSortOrder.Name, bool? descending = null, IReadOnlySet<string>? searchPaths = null)
+    {
+        FileSystemInfo[] siblings = new DirectoryInfo(Resolve(path)).GetFileSystemInfos("*", new EnumerationOptions
+        {
+            AttributesToSkip = FileAttributes.ReparsePoint
+        });
+        HashSet<long> minutes = FileAlerts.SharedMinutes(siblings);
+
+        return SortEntries(siblings
+            .Where(item => searchPaths is null || searchPaths.Contains(Path.GetRelativePath(Root, item.FullName)))
             .Select(item => new Entry(Path.GetRelativePath(Root, item.FullName), item.Name,
                 item is DirectoryInfo, item is DirectoryInfo folder
-                    ? FolderModification.GetLastWriteTime(folder) : item.LastWriteTime)), sortOrder, descending);
+                    ? FolderModification.GetLastWriteTime(folder) : item.LastWriteTime)
+            {
+                Alert = Alerts.For(this, item, minutes)
+            }), sortOrder, descending);
+    }
 
     internal static Entry[] SortEntries(IEnumerable<Entry> entries, TreeSortOrder sortOrder, bool? descending = null)
     {
@@ -70,7 +82,7 @@ public sealed class Library(string root)
             : sorted.ThenBy(entry => entry.Name, names)).ToArray();
     }
 
-    public HashSet<string> SearchTree(string query) => DirectoryNameSearch.Find(Resolve("."), query);
+    public HashSet<string> SearchTree(string query, string freeText = "", CancellationToken cancellationToken = default) => DirectoryNameSearch.Find(Resolve("."), query, freeText, cancellationToken);
 
     public int CountFolders() =>
         Directory.EnumerateDirectories(Resolve("."), "*", new EnumerationOptions
@@ -191,6 +203,61 @@ public sealed class Library(string root)
         {
             File.Delete(staging);
         }
+    }
+
+    internal bool HasRejection(string folder)
+    {
+        try
+        {
+            DirectoryInfo directory = new(Resolve(folder));
+            foreach (FileInfo file in directory.EnumerateFiles("*", new EnumerationOptions
+            {
+                AttributesToSkip = FileAttributes.ReparsePoint
+            }))
+            {
+                if (!file.Extension.Equals(".txt", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                try
+                {
+                    if (ContainsRejection(file))
+                        return true;
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    // A disappearing or locked file does not prevent checking its siblings.
+                }
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // The folder may disappear between listing and rendering.
+        }
+
+        return false;
+    }
+
+    private bool ContainsRejection(FileInfo file)
+    {
+        long length = file.Length;
+        DateTime write = file.LastWriteTimeUtc;
+        lock (_rejectionCache)
+        {
+            if (_rejectionCache.TryGetValue(file.FullName, out (long Length, DateTime Write, bool Rejected) previous)
+                && previous.Length == length && previous.Write == write)
+                return previous.Rejected;
+        }
+
+        using FileStream stream = Open(Path.GetRelativePath(Root, file.FullName));
+        bool rejected = RejectionText.ContainsMarker(stream);
+        lock (_rejectionCache)
+        {
+            if (_rejectionCache.Count >= 4096)
+                _rejectionCache.Clear();
+            _rejectionCache[file.FullName] = (length, write, rejected);
+        }
+
+        return rejected;
     }
 
     internal TextDocument? ReadText(string path)

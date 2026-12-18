@@ -7,6 +7,7 @@ public sealed class BrowserSession
     public bool SortByDate { get; set; }
     public bool? SortDescending { get; set; }
     public string SearchText { get; set; } = "";
+    public string FreeText { get; set; } = "";
     public string? SelectedTreePath { get; set; }
     public string? PreviewPath { get; set; }
     public string[]? SearchExpandedFolders { get; set; }

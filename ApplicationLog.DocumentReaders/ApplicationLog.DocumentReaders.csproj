@@ -5,6 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="PdfPig" Version="0.1.16" />
     <PackageReference Include="ClosedXML" Version="0.105.0" />
     <InternalsVisibleTo Include="ApplicationLog.Wpf" />
     <InternalsVisibleTo Include="ApplicationLog" />

@@ -12,6 +12,7 @@ public sealed class BrowserSessionTests
         BrowserSession session = new()
         {
             SearchText = "interview",
+            FreeText = "agenda",
             SortByDate = true,
             SortDescending = false,
             SelectedTreePath = "Notes",
@@ -22,6 +23,7 @@ public sealed class BrowserSessionTests
         BrowserSession restored = JsonSerializer.Deserialize<BrowserSession>(JsonSerializer.Serialize(session, Options), Options)!;
 
         Assert.Equal("interview", restored.SearchText);
+        Assert.Equal("agenda", restored.FreeText);
         Assert.True(restored.SortByDate);
         Assert.False(restored.SortDescending);
         Assert.Equal("Notes", restored.SelectedTreePath);
@@ -36,6 +38,7 @@ public sealed class BrowserSessionTests
 
         Assert.True(restored.SortByDate);
         Assert.Null(restored.SortDescending);
+        Assert.Empty(restored.FreeText);
         Assert.True(string.IsNullOrEmpty(restored.SearchText));
     }
 }
