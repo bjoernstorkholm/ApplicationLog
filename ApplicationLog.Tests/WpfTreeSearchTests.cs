@@ -80,6 +80,31 @@ public sealed class WpfTreeSearchTests
     }
 
     [Fact]
+    public void SameMinuteFileRowsShowTheAlertReasonAndRedText()
+    {
+        using TestDirectory fixture = new();
+        DateTime minute = new(2026, 12, 10, 12, 30, 0, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(fixture.CreateText("first.txt", ""), minute);
+        File.SetLastWriteTimeUtc(fixture.CreateText("second.txt", ""), minute.AddSeconds(12));
+
+        RunOnStaThread(() =>
+        {
+            MainWindow window = new(new Library(fixture.Path), sessionPath: null);
+            try
+            {
+                TreeView tree = Assert.IsType<TreeView>(window.FindName("FileTree"));
+                TextBlock label = Assert.IsType<TextBlock>(FindItem(Root(tree), "first.txt").Header);
+                Assert.Equal(System.Windows.Media.Brushes.Firebrick, label.Foreground);
+                Assert.Equal("Other files in this folder share this modification minute.", label.ToolTip);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
     public void NestedFolderMenuPromptsForTheChildWhileParentIsSelected()
     {
         using TestDirectory fixture = new();

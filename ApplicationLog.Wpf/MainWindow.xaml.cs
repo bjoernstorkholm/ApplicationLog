@@ -646,6 +646,12 @@ public partial class MainWindow : Window
         {
             FontWeight = entry.Folder ? FontWeights.SemiBold : FontWeights.Normal
         });
+        if (entry.Alert is string alert)
+        {
+            label.Foreground = Brushes.Firebrick;
+            label.ToolTip = alert;
+            AutomationProperties.SetHelpText(label, alert);
+        }
         TreeViewItem item = new TreeViewItem { Header = label, Tag = entry, ContextMenu = CreateTreeMenu(entry) };
         item.ContextMenuOpening += PositionTreeMenu;
         if (entry.Folder)

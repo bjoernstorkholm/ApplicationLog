@@ -336,6 +336,10 @@ def main():
         (archive / "log.txt").write_text("First", encoding="utf-8")
         (archive / "another.txt").write_text("Second", encoding="utf-8")
         (nested / "notes.txt").write_text("Fixture", encoding="utf-8")
+        # Set explicit times so these assertions also hold across a minute boundary.
+        for filename in ("row-0.txt", "row-1.txt"):
+            os.utime(Path(root) / filename, (946684800, 946684800))
+        os.utime(Path(root) / "row-2.txt", (946684860, 946684860))
         app = subprocess.Popen(
             ["dotnet", "run", "--project", "ApplicationLog.Blazor", "--no-launch-profile"],
             cwd=repo,
@@ -360,6 +364,10 @@ def main():
                 page = browser.new_page()
                 page.goto(url)
                 expect(page.get_by_role("link", name=root, exact=True)).to_be_visible()
+                flagged = page.locator('[data-tree-path="row-0.txt"]')
+                expect(flagged).to_have_css("color", "rgb(170, 24, 24)")
+                expect(flagged).to_have_attribute("title", "Other files in this folder share this modification minute.")
+                expect(page.locator('[data-tree-path="row-2.txt"]')).not_to_have_attribute("data-ats-alert", "true")
                 verify_startup(page)
                 verify_resize(page)
                 verify_company_upload(page, Path(root))
