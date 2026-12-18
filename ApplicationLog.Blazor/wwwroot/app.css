@@ -293,3 +293,4 @@ h1, h2, h3, p { margin: 0; }
 .tree-search button, .full-text-search button { min-width: 25px; padding: 0; font-size: 16px; }
 .search-document { white-space: pre-wrap; overflow-wrap: anywhere; }
 mark { background: yellow; color: black; }
+.tree-row.file[data-ats-alert], .tree-row.file[data-ats-alert] .tree-date { color: #aa1818; }

@@ -2,6 +2,8 @@ namespace Applications;
 
 public sealed record Entry(string Path, string Name, bool Folder, DateTime Modified)
 {
+    public string? Alert { get; init; }
+
     internal string DeletePrompt => (Folder ? $"Delete folder “{Name}” and all its contents?" : $"Delete file “{Name}”?") +
         Environment.NewLine + Path;
 
@@ -23,6 +25,7 @@ public enum TreeSortOrder
 
 public sealed class Library(string root)
 {
+    internal FileAlerts Alerts { get; } = new();
     private readonly object _textSaveLock = new();
 
     public string Root { get; } = Path.GetFullPath(root);
@@ -40,16 +43,23 @@ public sealed class Library(string root)
         return new Entry(path, Path.GetFileName(Path.TrimEndingDirectorySeparator(fullPath)), isFolder, modified);
     }
 
-    public Entry[] List(string path, TreeSortOrder sortOrder = TreeSortOrder.Name, bool? descending = null, IReadOnlySet<string>? searchPaths = null) =>
-        SortEntries(new DirectoryInfo(Resolve(path))
-            .EnumerateFileSystemInfos("*", new EnumerationOptions
-            {
-                AttributesToSkip = FileAttributes.ReparsePoint
-            })
+    public Entry[] List(string path, TreeSortOrder sortOrder = TreeSortOrder.Name, bool? descending = null, IReadOnlySet<string>? searchPaths = null)
+    {
+        FileSystemInfo[] siblings = new DirectoryInfo(Resolve(path)).GetFileSystemInfos("*", new EnumerationOptions
+        {
+            AttributesToSkip = FileAttributes.ReparsePoint
+        });
+        HashSet<long> minutes = FileAlerts.SharedMinutes(siblings);
+
+        return SortEntries(siblings
             .Where(item => searchPaths is null || searchPaths.Contains(Path.GetRelativePath(Root, item.FullName)))
             .Select(item => new Entry(Path.GetRelativePath(Root, item.FullName), item.Name,
                 item is DirectoryInfo, item is DirectoryInfo folder
-                    ? FolderModification.GetLastWriteTime(folder) : item.LastWriteTime)), sortOrder, descending);
+                    ? FolderModification.GetLastWriteTime(folder) : item.LastWriteTime)
+            {
+                Alert = Alerts.For(this, item, minutes)
+            }), sortOrder, descending);
+    }
 
     internal static Entry[] SortEntries(IEnumerable<Entry> entries, TreeSortOrder sortOrder, bool? descending = null)
     {
