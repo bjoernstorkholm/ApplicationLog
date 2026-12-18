@@ -809,6 +809,17 @@ public partial class MainWindow : Window
         item.ContextMenuOpening += PositionTreeMenu;
         if (entry.Folder)
         {
+            if (_library.HasRejection(entry.Path))
+            {
+                item.Loaded += (_, _) =>
+                {
+                    if (item.Template.FindName("Expander", item) is System.Windows.Controls.Primitives.ToggleButton toggle)
+                    {
+                        toggle.Template = (ControlTemplate)FindResource("RejectedFolderExpander");
+                        toggle.ToolTip = "Rejection in a text file";
+                    }
+                };
+            }
             item.Items.Add(_unloaded);
             label.PreviewMouseLeftButtonDown += (_, e) =>
             {

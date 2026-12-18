@@ -11,6 +11,48 @@ namespace ApplicationLog.Tests;
 
 public sealed class WpfTreeSearchTests
 {
+    [Fact]
+    public void TextEditorShowsLogicalPositionAlongsideSaveStatus()
+    {
+        using TestDirectory fixture = new();
+        fixture.CreateText("log.txt", "First\r\nSecond");
+        Library library = new(fixture.Path);
+        RunOnStaThread(() =>
+        {
+            TextEditor control = new(library, library.Describe("log.txt"));
+            DockPanel panel = Assert.IsType<DockPanel>(control.Content);
+            TextBox editor = Assert.Single(panel.Children.OfType<TextBox>());
+            DockPanel footer = Assert.Single(panel.Children.OfType<DockPanel>());
+            editor.CaretIndex = 9;
+            Assert.Contains(footer.Children.OfType<TextBlock>(), item => item.Text == "Line 2, Column 3");
+            Assert.Contains(footer.Children.OfType<TextBlock>(), item => item.Text == "Autosave on");
+        });
+    }
+
+    [Fact]
+    public void RejectedFolderUsesRedExpanderTemplate()
+    {
+        using TestDirectory fixture = new();
+        fixture.CreateText(Path.Combine("Company", "response.txt"), "Rejected");
+        RunOnStaThread(() =>
+        {
+            MainWindow window = new(new Library(fixture.Path), Path.Combine(fixture.Path, "session.json"));
+            try
+            {
+                window.Show();
+                window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                TreeView tree = Assert.IsType<TreeView>(window.FindName("FileTree"));
+                TreeViewItem folder = FindItem(Root(tree), "Company");
+                ToggleButton toggle = Assert.IsType<ToggleButton>(folder.Template.FindName("Expander", folder));
+                Assert.Same(window.FindResource("RejectedFolderExpander"), toggle.Template);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
     [Theory]
     [InlineData(false, false, false)]
     [InlineData(true, false, false)]

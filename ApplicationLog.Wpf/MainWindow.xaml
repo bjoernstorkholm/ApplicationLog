@@ -6,6 +6,17 @@
         PreviewKeyDown="ZoomKeyDown">
     <Window.Resources>
         <SolidColorBrush x:Key="HeaderGreen" Color="#153C38" />
+        <ControlTemplate x:Key="RejectedFolderExpander" TargetType="ToggleButton">
+            <Grid Background="Transparent" MinWidth="16" MinHeight="16">
+                <Path x:Name="Arrow" Fill="Firebrick" Data="M 0 0 L 5 4 L 0 8 Z"
+                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Grid>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsChecked" Value="True">
+                    <Setter TargetName="Arrow" Property="Data" Value="M 0 0 L 8 0 L 4 5 Z" />
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
         <Style x:Key="TreeActionMenu" TargetType="ContextMenu">
             <Setter Property="MinWidth" Value="168" />
             <Setter Property="Template">

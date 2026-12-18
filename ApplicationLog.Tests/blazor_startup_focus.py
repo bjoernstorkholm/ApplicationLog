@@ -126,6 +126,12 @@ def verify_startup(page):
 
     first = archive.locator("..").get_by_role("button", name="log.txt", exact=False)
     first.click()
+    editor = page.get_by_role("textbox", name="Log contents")
+    editor.fill("One\nTwo")
+    expect(page.locator("[data-editor-position]")).to_have_text("Line 2, Column 4")
+    editor.press("Home")
+    expect(page.locator("[data-editor-position]")).to_have_text("Line 2, Column 1")
+    editor.fill("First")
     first.press("ArrowLeft")
     expect(archive).to_be_focused()
     expect(archive).to_have_attribute("aria-pressed", "true")
@@ -376,6 +382,7 @@ def main():
         (Path(root) / "zz-last.txt").touch()
         (archive / "log.txt").write_text("First", encoding="utf-8")
         (archive / "another.txt").write_text("Second", encoding="utf-8")
+        (archive / "decision.txt").write_text("AFSLAG", encoding="utf-8")
         (nested / "notes.txt").write_text("Fixture", encoding="utf-8")
         # Set explicit times so these assertions also hold across a minute boundary.
         for filename in ("row-0.txt", "row-1.txt"):
@@ -425,6 +432,8 @@ def main():
                 expect(flagged).to_have_css("color", "rgb(170, 24, 24)")
                 expect(flagged).to_have_attribute("title", "Other files in this folder share this modification minute.")
                 expect(page.locator('[data-tree-path="row-2.txt"]')).not_to_have_attribute("data-ats-alert", "true")
+                expect(page.locator('[data-tree-path="Archive"] .tree-icon')).to_have_css("color", "rgb(170, 24, 24)")
+                expect(page.locator('[data-tree-path="Company"] .tree-icon')).not_to_have_attribute("data-rejection", "true")
                 verify_startup(page)
                 verify_resize(page)
                 verify_company_upload(page, Path(root))
