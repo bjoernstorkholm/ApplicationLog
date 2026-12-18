@@ -65,7 +65,10 @@ function navigateTree(event, tree, dotnet) {
     const expanded = row.getAttribute("aria-expanded");
     if ((event.key === "ArrowRight" && expanded === "false") ||
         (event.key === "ArrowLeft" && expanded === "true")) {
-        dotnet.invokeMethodAsync("ToggleTreeRow", row.dataset.treePath).catch(() => {});
+        if (row.hasAttribute("data-tree-path"))
+            dotnet.invokeMethodAsync("ToggleTreeRow", row.dataset.treePath).catch(() => {});
+        else
+            row.click();
         return;
     }
 
@@ -81,7 +84,8 @@ function navigateTree(event, tree, dotnet) {
 
     if (target) {
         target.focus({ preventScroll: true });
-        dotnet.invokeMethodAsync("SelectTreeRow", target.dataset.treePath).catch(() => {});
+        if (target.hasAttribute("data-tree-path"))
+            dotnet.invokeMethodAsync("SelectTreeRow", target.dataset.treePath).catch(() => {});
     }
 }
 
@@ -98,13 +102,14 @@ function focusRestoredFolder(tree, dotnet) {
     const children = `:scope > ul > li > ${expanded}`;
     let level = Array.from(tree.querySelectorAll(children));
     while (level.length) {
-        folder = level[0];
+        folder = level.find(row => row.hasAttribute("data-tree-path")) ?? folder;
         level = level.flatMap(row => Array.from(row.parentElement.querySelectorAll(children)));
     }
 
     if (folder) {
         folder.focus({ preventScroll: true });
-        dotnet.invokeMethodAsync("SelectStartupFolder", folder.dataset.treePath).catch(() => {});
+        if (folder.hasAttribute("data-tree-path"))
+            dotnet.invokeMethodAsync("SelectStartupFolder", folder.dataset.treePath).catch(() => {});
     }
 }
 
