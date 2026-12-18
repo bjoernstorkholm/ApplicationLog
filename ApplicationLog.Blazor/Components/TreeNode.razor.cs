@@ -20,6 +20,8 @@ public partial class TreeNode
 
     [Parameter] public int FileRevision { get; set; }
 
+    private int? _rejectionRevision;
+    private bool _hasRejection;
     private int _loadedRevision;
     private FileEntry[] _children = [];
     private bool _expanded;
@@ -39,6 +41,12 @@ public partial class TreeNode
 
     protected override void OnParametersSet()
     {
+        if (Entry.IsFolder && _rejectionRevision != FileRevision)
+        {
+            _hasRejection = Files.Library.HasRejection(Entry.RelativePath);
+            _rejectionRevision = FileRevision;
+        }
+
         bool expanded = Entry.IsFolder && ExpandedFolders.Contains(Entry.RelativePath);
         bool loadChildren = expanded && (!_expanded || _loadedRevision != FileRevision || _loadedSortByDate != SortByDate ||
             _loadedSortDescending != SortDescending || !ReferenceEquals(_loadedSearchPaths, SearchPaths));

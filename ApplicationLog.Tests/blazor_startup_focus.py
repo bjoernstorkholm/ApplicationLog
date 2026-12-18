@@ -335,6 +335,7 @@ def main():
         (Path(root) / "zz-last.txt").touch()
         (archive / "log.txt").write_text("First", encoding="utf-8")
         (archive / "another.txt").write_text("Second", encoding="utf-8")
+        (archive / "decision.txt").write_text("AFSLAG", encoding="utf-8")
         (nested / "notes.txt").write_text("Fixture", encoding="utf-8")
         app = subprocess.Popen(
             ["dotnet", "run", "--project", "ApplicationLog.Blazor", "--no-launch-profile"],
@@ -360,6 +361,8 @@ def main():
                 page = browser.new_page()
                 page.goto(url)
                 expect(page.get_by_role("link", name=root, exact=True)).to_be_visible()
+                expect(page.locator('[data-tree-path="Archive"] .tree-icon')).to_have_css("color", "rgb(170, 24, 24)")
+                expect(page.locator('[data-tree-path="Company"] .tree-icon')).not_to_have_attribute("data-rejection", "true")
                 verify_startup(page)
                 verify_resize(page)
                 verify_company_upload(page, Path(root))

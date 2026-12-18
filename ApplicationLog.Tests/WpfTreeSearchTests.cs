@@ -11,6 +11,30 @@ namespace ApplicationLog.Tests;
 
 public sealed class WpfTreeSearchTests
 {
+    [Fact]
+    public void RejectedFolderUsesRedExpanderTemplate()
+    {
+        using TestDirectory fixture = new();
+        fixture.CreateText(Path.Combine("Company", "response.txt"), "Rejected");
+        RunOnStaThread(() =>
+        {
+            MainWindow window = new(new Library(fixture.Path), Path.Combine(fixture.Path, "session.json"));
+            try
+            {
+                window.Show();
+                window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                TreeView tree = Assert.IsType<TreeView>(window.FindName("FileTree"));
+                TreeViewItem folder = FindItem(Root(tree), "Company");
+                ToggleButton toggle = Assert.IsType<ToggleButton>(folder.Template.FindName("Expander", folder));
+                Assert.Same(window.FindResource("RejectedFolderExpander"), toggle.Template);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
     [Theory]
     [InlineData(false, false, false)]
     [InlineData(true, false, false)]

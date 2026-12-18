@@ -167,6 +167,7 @@ h1, h2, h3, p { margin: 0; }
 .tree-row[aria-pressed="true"] { background: #daeFE8; color: #105744; }
 .folder { font-weight: 600; }
 .tree-date { color: #52645f; font-size: .8em; font-weight: 400; white-space: nowrap; }
+.tree-icon[data-rejection] { color: #aa1818; }
 .tree-icon { width: .85rem; flex: none; color: #49655d; }
 .file-icon { height: .85rem; border: 1px solid currentColor; border-radius: .15rem; width: .65rem; margin: 0 .1rem; }
 .tree-note, .message { padding: .5rem; font-size: .9rem; color: #52645f; }

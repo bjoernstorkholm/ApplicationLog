@@ -23,6 +23,7 @@ public enum TreeSortOrder
 
 public sealed class Library(string root)
 {
+    private readonly Dictionary<string, (long Length, DateTime Write, bool Rejected)> _rejectionCache = new();
     private readonly object _textSaveLock = new();
 
     public string Root { get; } = Path.GetFullPath(root);
@@ -191,6 +192,61 @@ public sealed class Library(string root)
         {
             File.Delete(staging);
         }
+    }
+
+    internal bool HasRejection(string folder)
+    {
+        try
+        {
+            DirectoryInfo directory = new(Resolve(folder));
+            foreach (FileInfo file in directory.EnumerateFiles("*", new EnumerationOptions
+            {
+                AttributesToSkip = FileAttributes.ReparsePoint
+            }))
+            {
+                if (!file.Extension.Equals(".txt", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                try
+                {
+                    if (ContainsRejection(file))
+                        return true;
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    // A disappearing or locked file does not prevent checking its siblings.
+                }
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // The folder may disappear between listing and rendering.
+        }
+
+        return false;
+    }
+
+    private bool ContainsRejection(FileInfo file)
+    {
+        long length = file.Length;
+        DateTime write = file.LastWriteTimeUtc;
+        lock (_rejectionCache)
+        {
+            if (_rejectionCache.TryGetValue(file.FullName, out (long Length, DateTime Write, bool Rejected) previous)
+                && previous.Length == length && previous.Write == write)
+                return previous.Rejected;
+        }
+
+        using FileStream stream = Open(Path.GetRelativePath(Root, file.FullName));
+        bool rejected = RejectionText.ContainsMarker(stream);
+        lock (_rejectionCache)
+        {
+            if (_rejectionCache.Count >= 4096)
+                _rejectionCache.Clear();
+            _rejectionCache[file.FullName] = (length, write, rejected);
+        }
+
+        return rejected;
     }
 
     internal TextDocument? ReadText(string path)
