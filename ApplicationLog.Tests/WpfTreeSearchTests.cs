@@ -34,6 +34,9 @@ public sealed class WpfTreeSearchTests
     {
         using TestDirectory fixture = new();
         fixture.CreateText(Path.Combine("Company", "response.txt"), "Rejected");
+        fixture.CreateText(Path.Combine("Company", "second.txt"), "Afslag");
+        fixture.CreateText(Path.Combine("Other", "response.txt"), "Rejected");
+        fixture.CreateFolder("Active");
         RunOnStaThread(() =>
         {
             MainWindow window = new(new Library(fixture.Path), Path.Combine(fixture.Path, "session.json"));
@@ -42,7 +45,15 @@ public sealed class WpfTreeSearchTests
                 window.Show();
                 window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
                 TreeView tree = Assert.IsType<TreeView>(window.FindName("FileTree"));
-                TreeViewItem folder = FindItem(Root(tree), "Company");
+                TreeViewItem root = Root(tree);
+                TreeViewItem group = Assert.IsType<TreeViewItem>(root.Items[^1]);
+                Assert.Equal("Rejected (2)", group.Header);
+                Assert.Equal(2, group.Items.Count);
+                Assert.True(group.IsExpanded);
+                Assert.NotNull(FindItem(root, "Active"));
+                ToggleButton groupToggle = Assert.IsType<ToggleButton>(group.Template.FindName("Expander", group));
+                Assert.Same(window.FindResource("RejectedFolderExpander"), groupToggle.Template);
+                TreeViewItem folder = FindItem(group, "Company");
                 ToggleButton toggle = Assert.IsType<ToggleButton>(folder.Template.FindName("Expander", folder));
                 Assert.Same(window.FindResource("RejectedFolderExpander"), toggle.Template);
             }

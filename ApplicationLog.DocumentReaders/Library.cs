@@ -2,6 +2,7 @@ namespace Applications;
 
 public sealed record Entry(string Path, string Name, bool Folder, DateTime Modified)
 {
+    public bool IsRejected { get; init; }
     public string? Alert { get; init; }
 
     internal string DeletePrompt => (Folder ? $"Delete folder “{Name}” and all its contents?" : $"Delete file “{Name}”?") +
@@ -58,6 +59,7 @@ public sealed class Library(string root)
                 item is DirectoryInfo, item is DirectoryInfo folder
                     ? FolderModification.GetLastWriteTime(folder) : item.LastWriteTime)
             {
+                IsRejected = item is DirectoryInfo && HasRejection(Path.GetRelativePath(Root, item.FullName)),
                 Alert = Alerts.For(this, item, minutes)
             }), sortOrder, descending);
     }

@@ -86,13 +86,10 @@
             else
             {
                 <ul class="tree" style="@ZoomStyle(_state.TreeZoom)" @key="_treeVersion">
-                    @foreach (FileEntry entry in visibleEntries)
-                    {
-                        <TreeNode @key="entry.RelativePath" Entry="entry" SelectedPath="@_state.SelectedTreePath"
+                    <TreeEntries Entries="visibleEntries" SelectedPath="@_state.SelectedTreePath"
                                   FileRevision="_fileRevision" ExpandedFolders="VisibleExpandedFolders" SortByDate="_state.SortByDate"
                                   SortDescending="_state.SortDescending" SearchPaths="_searchPaths" Query="@Query"
                                   OnSelect="Select" OnToggle="ToggleFolder" />
-                    }
                 </ul>
             }
         </div>

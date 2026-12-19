@@ -1,0 +1,29 @@
+@foreach (FileEntry entry in Entries.Where(entry => !entry.IsRejected))
+{
+    <TreeNode @key="entry.RelativePath" Entry="entry" SelectedPath="@SelectedPath"
+                  FileRevision="FileRevision" ExpandedFolders="ExpandedFolders" SortByDate="SortByDate"
+                  SortDescending="SortDescending" SearchPaths="SearchPaths" Query="@Query"
+                  OnSelect="OnSelect" OnToggle="OnToggle" />
+}
+@if (_rejectedEntries.Length > 0)
+{
+    <li class="rejection-group">
+        <button type="button" class="tree-row folder" aria-expanded="@(_open ? "true" : "false")"
+                @onclick="Toggle">
+            <span class="tree-icon" data-rejection="true" aria-hidden="true">@(_open ? "▾" : "▸")</span>
+            Rejected (@_rejectedEntries.Length)
+        </button>
+        @if (_open)
+        {
+            <ul class="tree branch">
+                @foreach (FileEntry entry in _rejectedEntries)
+                {
+                    <TreeNode @key="entry.RelativePath" Entry="entry" SelectedPath="@SelectedPath"
+                              FileRevision="FileRevision" ExpandedFolders="ExpandedFolders" SortByDate="SortByDate"
+                              SortDescending="SortDescending" SearchPaths="SearchPaths" Query="@Query"
+                              OnSelect="OnSelect" OnToggle="OnToggle" />
+                }
+            </ul>
+        }
+    </li>
+}

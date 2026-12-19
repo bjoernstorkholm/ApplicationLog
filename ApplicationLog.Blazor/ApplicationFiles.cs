@@ -5,6 +5,7 @@ namespace ApplicationLog;
 
 public sealed record FileEntry(string Name, string RelativePath, bool IsFolder, DateTime Modified = default)
 {
+    public bool IsRejected { get; init; }
     public string? Alert { get; init; }
 }
 
@@ -32,6 +33,7 @@ public sealed class ApplicationFiles(string root)
                 entry is DirectoryInfo, entry is DirectoryInfo folder
                     ? FolderModification.GetLastWriteTime(folder) : entry.LastWriteTime)
             {
+                IsRejected = entry is DirectoryInfo && Library.HasRejection(Path.GetRelativePath(Root, entry.FullName)),
                 Alert = Library.Alerts.For(Library, entry, minutes)
             })
             .OrderByDescending(entry => !entry.IsFolder &&
