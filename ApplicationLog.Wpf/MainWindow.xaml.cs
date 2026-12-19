@@ -939,7 +939,10 @@ public partial class MainWindow : Window
                         parent.Items.Add(CreateItem(child));
                 }
                 if (group is not null)
+                {
+                    group.Header = $"Rejected ({group.Items.Count})";
                     parent.Items.Add(group);
+                }
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -951,7 +954,7 @@ public partial class MainWindow : Window
 
     private TreeViewItem CreateRejectedGroup(string parentPath)
     {
-        TreeViewItem group = new() { Header = "Rejected", Tag = _rejectedGroup,
+        TreeViewItem group = new() { Tag = _rejectedGroup,
             IsExpanded = !_collapsedRejectionGroups.Contains(parentPath) };
         MarkRejected(group);
         group.Expanded += (_, args) =>
