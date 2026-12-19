@@ -47,15 +47,29 @@ public sealed class WpfTreeSearchTests
                 TreeView tree = Assert.IsType<TreeView>(window.FindName("FileTree"));
                 TreeViewItem root = Root(tree);
                 TreeViewItem group = Assert.IsType<TreeViewItem>(root.Items[^1]);
-                Assert.Equal("Rejected (2)", group.Header);
+                Assert.Equal("Rejected (2)", Assert.IsType<TextBlock>(group.Header).Text);
                 Assert.Equal(2, group.Items.Count);
-                Assert.True(group.IsExpanded);
-                Assert.NotNull(FindItem(root, "Active"));
+                Assert.False(group.IsExpanded);
+                TreeViewItem active = FindItem(root, "Active");
+                active.IsExpanded = true;
+                group.IsExpanded = true;
+                Assert.False(active.IsExpanded);
+                window.UpdateLayout();
+                window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
                 ToggleButton groupToggle = Assert.IsType<ToggleButton>(group.Template.FindName("Expander", group));
                 Assert.Same(window.FindResource("RejectedFolderExpander"), groupToggle.Template);
                 TreeViewItem folder = FindItem(group, "Company");
                 ToggleButton toggle = Assert.IsType<ToggleButton>(folder.Template.FindName("Expander", folder));
                 Assert.Same(window.FindResource("RejectedFolderExpander"), toggle.Template);
+                window.Close();
+                window = new MainWindow(new Library(fixture.Path), Path.Combine(fixture.Path, "session.json"));
+                window.Show();
+                window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                root = Root(Assert.IsType<TreeView>(window.FindName("FileTree")));
+                group = Assert.IsType<TreeViewItem>(root.Items[^1]);
+                Assert.True(group.IsExpanded);
+                FindItem(root, "Active").IsExpanded = true;
+                Assert.False(group.IsExpanded);
             }
             finally
             {

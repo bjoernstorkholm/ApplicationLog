@@ -22,8 +22,6 @@ public partial class MainWindow : Window
 
     private readonly Library _library;
     private readonly string? _sessionPath;
-    private readonly object _rejectedGroup = new();
-    private readonly HashSet<string> _collapsedRejectionGroups = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _unloaded = new();
     private readonly object _folderMessage = new();
     private readonly object _emptyPreview;
@@ -202,7 +200,7 @@ public partial class MainWindow : Window
                     item.IsExpanded = true;
                 }
 
-                TreeViewItem? group = item.Items.OfType<TreeViewItem>().FirstOrDefault(child => child.Tag == _rejectedGroup);
+                TreeViewItem? group = item.Items.OfType<TreeViewItem>().FirstOrDefault(child => child.Tag is string);
                 TreeViewItem? next = item.Items.OfType<TreeViewItem>().FirstOrDefault(child =>
                     child.Tag is Entry entry && entry.Path == relativePath);
                 if (next is null && group is not null)
@@ -223,8 +221,12 @@ public partial class MainWindow : Window
 
     private void RestoreExpandedFolders(TreeViewItem item, HashSet<string> expanded)
     {
-        if (item.Tag == _rejectedGroup)
+        if (item.Tag is string groupKey)
         {
+            item.IsExpanded = expanded.Contains(groupKey);
+            if (!item.IsExpanded)
+                return;
+
             foreach (TreeViewItem child in item.Items.OfType<TreeViewItem>())
                 RestoreExpandedFolders(child, expanded);
             return;
@@ -248,7 +250,7 @@ public partial class MainWindow : Window
         if (!item.IsExpanded)
             yield break;
 
-        if (item.Tag is Entry { Folder: true })
+        if (item.Tag is string or Entry { Folder: true })
             yield return item;
         foreach (TreeViewItem child in item.Items.OfType<TreeViewItem>())
         foreach (TreeViewItem expanded in ExpandedItems(child))
@@ -256,7 +258,7 @@ public partial class MainWindow : Window
     }
 
     private static IEnumerable<string> ExpandedFolders(TreeViewItem item) =>
-        ExpandedItems(item).Select(folder => ((Entry)folder.Tag).Path);
+        ExpandedItems(item).Select(folder => folder.Tag is Entry entry ? entry.Path : (string)folder.Tag);
 
     private void FocusStartupSelection(string? savedPath)
     {
@@ -285,7 +287,7 @@ public partial class MainWindow : Window
         }
 
         TreeViewItem folder = ExpandedItems(_root)
-            .Where(item => !ReferenceEquals(item, _root))
+            .Where(item => item.Tag is Entry && !ReferenceEquals(item, _root))
             .OrderByDescending(item =>
             {
                 string path = ((Entry)item.Tag).Path;
@@ -544,12 +546,16 @@ public partial class MainWindow : Window
             ? (session.FilteredExpandedFolders ?? session.ExpandedFolders)?.ToHashSet(StringComparer.Ordinal)
             : matches is null && !focusSelection ? _expandedBeforeSearch : null;
 
-        if (!focusSelection && FreeText.Length > 0 && matches is not null)
+        if (session is null && !focusSelection && FreeText.Length > 0 && matches is not null)
         {
             expanded = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "." };
             foreach (string path in matches)
-                if (Path.GetDirectoryName(path) is { Length: > 0 } parent)
+            {
+                string? parent = Path.GetDirectoryName(path);
+                expanded.Add(RejectedGroup.In(parent));
+                if (!string.IsNullOrEmpty(parent))
                     expanded.Add(parent);
+            }
         }
 
         _updatingTree = true;
@@ -868,23 +874,10 @@ public partial class MainWindow : Window
         };
     }
 
-    private IEnumerable<TreeViewItem> FolderRows(TreeViewItem parent)
-    {
-        foreach (TreeViewItem child in parent.Items.OfType<TreeViewItem>())
-        {
-            if (child.Tag == _rejectedGroup)
-            {
-                foreach (TreeViewItem folder in child.Items.OfType<TreeViewItem>())
-                    yield return folder;
-            }
-            else if (child.Tag is Entry { Folder: true })
-                yield return child;
-        }
-    }
-
     private void FolderExpanded(object sender, RoutedEventArgs e)
     {
-        if (_updatingTree || e.OriginalSource is not TreeViewItem { Tag: Entry { Folder: true } entry } item)
+        if (_updatingTree || e.OriginalSource is not TreeViewItem item ||
+            item.Tag is not (string or Entry { Folder: true }))
             return;
 
         string? treePath = SelectedTreePath;
@@ -893,15 +886,15 @@ public partial class MainWindow : Window
         {
             if (ItemsControl.ItemsControlFromItemContainer(item) is TreeViewItem parent)
             {
-                if (parent.Tag == _rejectedGroup && ItemsControl.ItemsControlFromItemContainer(parent) is TreeViewItem owner)
-                    parent = owner;
-
-                foreach (TreeViewItem sibling in FolderRows(parent))
+                foreach (TreeViewItem sibling in parent.Items.OfType<TreeViewItem>())
                 {
                     if (!ReferenceEquals(sibling, item))
                         sibling.IsExpanded = false;
                 }
             }
+
+            if (item.Tag is not Entry entry)
+                return;
 
             if (_searchPaths is not null && _searchPaths.Contains(entry.Path))
                 item.IsSelected = true;
@@ -940,7 +933,17 @@ public partial class MainWindow : Window
                 }
                 if (group is not null)
                 {
-                    group.Header = $"Rejected ({group.Items.Count})";
+                    TextBlock label = new() { Text = $"Rejected ({group.Items.Count})" };
+                    label.PreviewMouseLeftButtonDown += (_, args) =>
+                    {
+                        args.Handled = true;
+                        if (args.ClickCount == 1)
+                        {
+                            group.Focus();
+                            group.IsExpanded = !group.IsExpanded;
+                        }
+                    };
+                    group.Header = label;
                     parent.Items.Add(group);
                 }
             }
@@ -954,19 +957,8 @@ public partial class MainWindow : Window
 
     private TreeViewItem CreateRejectedGroup(string parentPath)
     {
-        TreeViewItem group = new() { Tag = _rejectedGroup,
-            IsExpanded = !_collapsedRejectionGroups.Contains(parentPath) };
+        TreeViewItem group = new() { Tag = RejectedGroup.In(parentPath), IsExpanded = _searchPaths is not null };
         MarkRejected(group);
-        group.Expanded += (_, args) =>
-        {
-            if (ReferenceEquals(args.OriginalSource, group))
-                _collapsedRejectionGroups.Remove(parentPath);
-        };
-        group.Collapsed += (_, args) =>
-        {
-            if (ReferenceEquals(args.OriginalSource, group))
-                _collapsedRejectionGroups.Add(parentPath);
-        };
 
         return group;
     }
@@ -1051,7 +1043,7 @@ public partial class MainWindow : Window
     {
         TreeViewItem[] children = parent.Items.OfType<TreeViewItem>()
             .Where(item => item.Tag is Entry).ToArray();
-        TreeViewItem? group = parent.Items.OfType<TreeViewItem>().FirstOrDefault(item => item.Tag == _rejectedGroup);
+        TreeViewItem? group = parent.Items.OfType<TreeViewItem>().FirstOrDefault(item => item.Tag is string);
         if (group is not null)
             SortChildren(group);
         if (children.Length == 0)
