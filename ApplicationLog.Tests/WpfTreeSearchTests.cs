@@ -55,6 +55,7 @@ public sealed class WpfTreeSearchTests
                 group.IsExpanded = true;
                 Assert.False(active.IsExpanded);
                 window.UpdateLayout();
+                window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
                 ToggleButton groupToggle = Assert.IsType<ToggleButton>(group.Template.FindName("Expander", group));
                 Assert.Same(window.FindResource("RejectedFolderExpander"), groupToggle.Template);
                 TreeViewItem folder = FindItem(group, "Company");
