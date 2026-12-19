@@ -16,6 +16,7 @@ public partial class TreeEntries
     [Parameter] public string Query { get; set; } = "";
     [Parameter] public int FileRevision { get; set; }
 
+    private FileEntry[] _rejectedEntries = [];
     private bool _open = true;
 
     private IReadOnlySet<string>? _previousSearch;
@@ -26,6 +27,7 @@ public partial class TreeEntries
             _open = true;
 
         _previousSearch = SearchPaths;
+        _rejectedEntries = Entries.Where(entry => entry.IsRejected).ToArray();
     }
 
     private void Toggle() => _open = !_open;

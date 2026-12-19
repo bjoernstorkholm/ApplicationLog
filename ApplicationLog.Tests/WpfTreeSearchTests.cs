@@ -34,6 +34,8 @@ public sealed class WpfTreeSearchTests
     {
         using TestDirectory fixture = new();
         fixture.CreateText(Path.Combine("Company", "response.txt"), "Rejected");
+        fixture.CreateText(Path.Combine("Company", "second.txt"), "Afslag");
+        fixture.CreateText(Path.Combine("Other", "response.txt"), "Rejected");
         fixture.CreateFolder("Active");
         RunOnStaThread(() =>
         {
@@ -45,7 +47,8 @@ public sealed class WpfTreeSearchTests
                 TreeView tree = Assert.IsType<TreeView>(window.FindName("FileTree"));
                 TreeViewItem root = Root(tree);
                 TreeViewItem group = Assert.IsType<TreeViewItem>(root.Items[^1]);
-                Assert.Equal("Rejected", group.Header);
+                Assert.Equal("Rejected (2)", group.Header);
+                Assert.Equal(2, group.Items.Count);
                 Assert.True(group.IsExpanded);
                 Assert.NotNull(FindItem(root, "Active"));
                 ToggleButton groupToggle = Assert.IsType<ToggleButton>(group.Template.FindName("Expander", group));
