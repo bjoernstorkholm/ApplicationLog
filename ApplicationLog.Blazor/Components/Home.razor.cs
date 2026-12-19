@@ -128,7 +128,8 @@ public partial class Home : IAsyncDisposable
 
         if (saved is not null)
         {
-            _searchExpandedFolders.UnionWith(saved.Where(_searchPaths.Contains));
+            _searchExpandedFolders.Clear();
+            _searchExpandedFolders.UnionWith(saved.Where(path => RejectedGroup.IsKey(path) || _searchPaths.Contains(path)));
             return;
         }
 
@@ -175,7 +176,7 @@ public partial class Home : IAsyncDisposable
         string? parent = Path.GetDirectoryName(document.RelativePath);
         while (!string.IsNullOrEmpty(parent))
         {
-            expanded.Add(parent);
+            AddExpandedAncestor(expanded, parent);
             _searchPaths?.Add(parent);
             parent = Path.GetDirectoryName(parent);
         }
@@ -347,6 +348,8 @@ public partial class Home : IAsyncDisposable
                 delay.Token.ThrowIfCancellationRequested();
             }
             ApplySearch(preserveExpansion, matches, cleared);
+            if (debounce)
+                _savePending = true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -389,7 +392,7 @@ public partial class Home : IAsyncDisposable
                 string? folder = active.IsFolder ? active.RelativePath : Path.GetDirectoryName(active.RelativePath);
                 while (!string.IsNullOrEmpty(folder))
                 {
-                    expanded.Add(folder);
+                    AddExpandedAncestor(expanded, folder);
                     result?.Add(folder);
                     folder = Path.GetDirectoryName(folder);
                 }
@@ -402,10 +405,14 @@ public partial class Home : IAsyncDisposable
         if (_rootError is not null || !Searching)
             return;
 
-        if (result is not null && Query.Length > 0 && !preserveExpansion)
+        if (result is not null && !preserveExpansion)
             foreach (string path in result)
-                if (Path.GetDirectoryName(path) is { Length: > 0 } parent)
+            {
+                string? parent = Path.GetDirectoryName(path);
+                _searchExpandedFolders.Add(RejectedGroup.In(parent));
+                if (!string.IsNullOrEmpty(parent) && Query.Length > 0)
                     _searchExpandedFolders.Add(parent);
+            }
 
         if (result is not null && !string.IsNullOrWhiteSpace(SearchText) && _selected is { IsFolder: false } document)
             RevealPreviewDocument(document);
@@ -429,11 +436,29 @@ public partial class Home : IAsyncDisposable
         _savePending = true;
     }
 
-    private static void ExpandFolder(HashSet<string> expanded, string path)
+    private void AddExpandedAncestor(HashSet<string> expanded, string path)
+    {
+        expanded.Add(path);
+        if (Files.Library.HasRejection(path))
+            expanded.Add(RejectedGroup.In(Path.GetDirectoryName(path)));
+    }
+
+    private void ToggleGroup(string key)
+    {
+        HashSet<string> expanded = Searching ? _searchExpandedFolders : _expandedFolders;
+        if (!expanded.Remove(key))
+            ExpandFolder(expanded, key);
+        _state.ExpandedFolders = _expandedFolders.ToArray();
+        _savePending = true;
+    }
+
+    private void ExpandFolder(HashSet<string> expanded, string path)
     {
         string? parent = Path.GetDirectoryName(path);
         expanded.RemoveWhere(other => string.Equals(Path.GetDirectoryName(other), parent, StringComparison.OrdinalIgnoreCase));
         expanded.Add(path);
+        if (!RejectedGroup.IsKey(path) && Files.Library.HasRejection(path))
+            expanded.Add(RejectedGroup.In(parent));
     }
 
     [JSInvokable]
@@ -506,10 +531,7 @@ public partial class Home : IAsyncDisposable
 
         if (_searchPaths is null)
         {
-            foreach (FileEntry sibling in _entries)
-                _expandedFolders.Remove(sibling.RelativePath);
-
-            _expandedFolders.Add(folder.RelativePath);
+            ExpandFolder(_expandedFolders, folder.RelativePath);
             _state.ExpandedFolders = _expandedFolders.ToArray();
         }
         else

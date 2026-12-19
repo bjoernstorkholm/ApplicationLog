@@ -19,6 +19,8 @@ def verify_startup_progress(browser, url, root):
             page.goto(url)
             query = page.get_by_role("searchbox")
             query.fill("Archive")
+            expect(page.locator('.tree-row[data-tree-path="Company"]')).to_have_count(0)
+            expect(page.locator('.tree-row[data-tree-path="Archive"]')).to_be_visible()
             page.wait_for_function("""() => Object.keys(localStorage).some(key =>
                 key.startsWith('ApplicationLog:session:') &&
                 JSON.parse(localStorage[key])?.state?.searchText === 'Archive')""")
@@ -42,7 +44,7 @@ def verify_startup_progress(browser, url, root):
             expect(progress).to_have_count(0)
             expect(page.get_by_role("link", name=str(root), exact=True)).to_be_visible()
             expect(query).to_have_value("" if unavailable else "Archive")
-            expect(page.locator('.tree-row[data-tree-path="Archive"]')).to_be_visible()
+            expect(page.locator('.tree-row[data-tree-path="Archive"]')).to_have_count(0 if unavailable else 1)
             expect(page.locator('.tree-row[data-tree-path="Company"]')).to_have_count(1 if unavailable else 0)
         finally:
             page.close()
@@ -437,10 +439,23 @@ def main():
                 expect(disclosure).to_have_accessible_name("Rejected (1)")
                 expect(disclosure.locator(".tree-icon")).to_have_css("color", "rgb(170, 24, 24)")
                 rejected = group.locator('[data-tree-path="Archive"]')
+                expect(disclosure).to_have_attribute("aria-expanded", "false")
+                disclosure.click()
+                expect(rejected).to_be_visible()
+                page.wait_for_function("""() => Object.keys(localStorage).some(key =>
+                    JSON.parse(localStorage[key])?.state?.expandedFolders?.includes(':rejected'))""")
+                page.reload()
+                expect(disclosure).to_have_attribute("aria-expanded", "true")
                 expect(rejected.locator(".tree-icon")).to_have_css("color", "rgb(170, 24, 24)")
                 disclosure.click()
                 expect(rejected).to_have_count(0)
                 expect(disclosure).to_have_accessible_name("Rejected (1)")
+                page.wait_for_function("""() => Object.keys(localStorage).some(key => {
+                    const folders = JSON.parse(localStorage[key])?.state?.expandedFolders;
+                    return folders && !folders.includes(':rejected');
+                })""")
+                page.reload()
+                expect(disclosure).to_have_attribute("aria-expanded", "false")
                 disclosure.press("ArrowRight")
                 expect(rejected).to_be_visible()
                 second_rejection = Path(root) / "Other decision"

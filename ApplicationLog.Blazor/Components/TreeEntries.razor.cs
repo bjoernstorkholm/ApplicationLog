@@ -11,24 +11,18 @@ public partial class TreeEntries
     [Parameter] public bool? SortDescending { get; set; }
     [Parameter] public IReadOnlySet<string>? SearchPaths { get; set; }
     [Parameter] public EventCallback<FileEntry> OnSelect { get; set; }
+    [Parameter] public EventCallback<string> OnToggleGroup { get; set; }
     [Parameter] public EventCallback<FileEntry> OnToggle { get; set; }
 
     [Parameter] public string Query { get; set; } = "";
     [Parameter] public int FileRevision { get; set; }
 
     private FileEntry[] _rejectedEntries = [];
-    private bool _open = true;
+    private string GroupKey => Applications.RejectedGroup.In(Path.GetDirectoryName(_rejectedEntries[0].RelativePath));
+    private bool Open => ExpandedFolders.Contains(GroupKey);
 
-    private IReadOnlySet<string>? _previousSearch;
-
-    protected override void OnParametersSet()
-    {
-        if (SearchPaths is not null && !ReferenceEquals(SearchPaths, _previousSearch))
-            _open = true;
-
-        _previousSearch = SearchPaths;
+    protected override void OnParametersSet() =>
         _rejectedEntries = Entries.Where(entry => entry.IsRejected).ToArray();
-    }
 
-    private void Toggle() => _open = !_open;
+    private Task Toggle() => OnToggleGroup.InvokeAsync(GroupKey);
 }

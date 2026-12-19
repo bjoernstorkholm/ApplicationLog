@@ -3,17 +3,17 @@
     <TreeNode @key="entry.RelativePath" Entry="entry" SelectedPath="@SelectedPath"
                   FileRevision="FileRevision" ExpandedFolders="ExpandedFolders" SortByDate="SortByDate"
                   SortDescending="SortDescending" SearchPaths="SearchPaths" Query="@Query"
-                  OnSelect="OnSelect" OnToggle="OnToggle" />
+                  OnSelect="OnSelect" OnToggle="OnToggle" OnToggleGroup="OnToggleGroup" />
 }
 @if (_rejectedEntries.Length > 0)
 {
     <li class="rejection-group">
-        <button type="button" class="tree-row folder" aria-expanded="@(_open ? "true" : "false")"
+        <button type="button" class="tree-row folder" aria-expanded="@(Open ? "true" : "false")"
                 @onclick="Toggle">
-            <span class="tree-icon" data-rejection="true" aria-hidden="true">@(_open ? "▾" : "▸")</span>
+            <span class="tree-icon" data-rejection="true" aria-hidden="true">@(Open ? "▾" : "▸")</span>
             Rejected (@_rejectedEntries.Length)
         </button>
-        @if (_open)
+        @if (Open)
         {
             <ul class="tree branch">
                 @foreach (FileEntry entry in _rejectedEntries)
@@ -21,7 +21,7 @@
                     <TreeNode @key="entry.RelativePath" Entry="entry" SelectedPath="@SelectedPath"
                               FileRevision="FileRevision" ExpandedFolders="ExpandedFolders" SortByDate="SortByDate"
                               SortDescending="SortDescending" SearchPaths="SearchPaths" Query="@Query"
-                              OnSelect="OnSelect" OnToggle="OnToggle" />
+                              OnSelect="OnSelect" OnToggle="OnToggle" OnToggleGroup="OnToggleGroup" />
                 }
             </ul>
         }

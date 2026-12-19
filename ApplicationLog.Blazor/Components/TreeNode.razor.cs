@@ -16,6 +16,7 @@ public partial class TreeNode
     [Parameter] public bool? SortDescending { get; set; }
     [Parameter] public IReadOnlySet<string>? SearchPaths { get; set; }
     [Parameter] public EventCallback<FileEntry> OnSelect { get; set; }
+    [Parameter] public EventCallback<string> OnToggleGroup { get; set; }
     [Parameter] public EventCallback<FileEntry> OnToggle { get; set; }
 
     [Parameter] public string Query { get; set; } = "";
