@@ -52,6 +52,7 @@ public sealed class Library(string root)
             AttributesToSkip = FileAttributes.ReparsePoint
         });
         HashSet<long> minutes = FileAlerts.SharedMinutes(siblings);
+        HashSet<string> rejected = RejectedFolders(siblings, searchPaths);
 
         return SortEntries(siblings
             .Where(item => searchPaths is null || searchPaths.Contains(Path.GetRelativePath(Root, item.FullName)))
@@ -59,7 +60,7 @@ public sealed class Library(string root)
                 item is DirectoryInfo, item is DirectoryInfo folder
                     ? FolderModification.GetLastWriteTime(folder) : item.LastWriteTime)
             {
-                IsRejected = item is DirectoryInfo && HasRejection(Path.GetRelativePath(Root, item.FullName)),
+                IsRejected = item is DirectoryInfo && rejected.Contains(Path.GetRelativePath(Root, item.FullName)),
                 Alert = Alerts.For(this, item, minutes)
             }), sortOrder, descending);
     }
@@ -205,6 +206,24 @@ public sealed class Library(string root)
         {
             File.Delete(staging);
         }
+    }
+
+    internal HashSet<string> RejectedFolders(FileSystemInfo[] siblings, IReadOnlySet<string>? searchPaths)
+    {
+        string[] paths = siblings.OfType<DirectoryInfo>()
+            .Select(folder => Path.GetRelativePath(Root, folder.FullName))
+            .Where(path => searchPaths is null || searchPaths.Contains(path))
+            .ToArray();
+
+        // Bound simultaneous text reads and avoid scheduling workers for small folders.
+        if (paths.Length < 8)
+            return paths.Where(HasRejection).ToHashSet();
+
+        bool[] rejected = new bool[paths.Length];
+        Parallel.For(0, paths.Length, new ParallelOptions { MaxDegreeOfParallelism = 4 },
+            index => rejected[index] = HasRejection(paths[index]));
+
+        return paths.Where((_, index) => rejected[index]).ToHashSet();
     }
 
     internal bool HasRejection(string folder)

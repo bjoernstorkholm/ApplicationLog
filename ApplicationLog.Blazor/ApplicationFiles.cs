@@ -27,13 +27,14 @@ public sealed class ApplicationFiles(string root)
         FileSystemInfo[] siblings = directory.EnumerateFileSystemInfos()
             .Where(entry => (entry.Attributes & FileAttributes.ReparsePoint) == 0).ToArray();
         HashSet<long> minutes = FileAlerts.SharedMinutes(siblings);
+        HashSet<string> rejected = Library.RejectedFolders(siblings, searchPaths);
         IOrderedEnumerable<FileEntry> entries = siblings
             .Where(entry => searchPaths is null || searchPaths.Contains(Path.GetRelativePath(Root, entry.FullName)))
             .Select(entry => new FileEntry(entry.Name, Path.GetRelativePath(Root, entry.FullName),
                 entry is DirectoryInfo, entry is DirectoryInfo folder
                     ? FolderModification.GetLastWriteTime(folder) : entry.LastWriteTime)
             {
-                IsRejected = entry is DirectoryInfo && Library.HasRejection(Path.GetRelativePath(Root, entry.FullName)),
+                IsRejected = entry is DirectoryInfo && rejected.Contains(Path.GetRelativePath(Root, entry.FullName)),
                 Alert = Library.Alerts.For(Library, entry, minutes)
             })
             .OrderByDescending(entry => !entry.IsFolder &&
