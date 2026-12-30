@@ -1,6 +1,6 @@
 @page "/"
 
-<header class="masthead">
+<header class="masthead" data-theme="@Theme">
     <h1>ApplicationLog</h1>
     <div class="full-text-search">
         <input aria-label="Search names and document text" title="Search names and document text" placeholder="Free text search"
@@ -8,6 +8,10 @@
         <button type="button" aria-label="Clear free text search" title="Clear free text search"
                 disabled="@string.IsNullOrEmpty(_state.FreeText)" @onclick="ClearFreeText">×</button>
     </div>
+    <select aria-label="Color theme" @bind="Theme" disabled="@_restoringStartup">
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+    </select>
 </header>
 @if (_restoringStartup || _searchDelay is not null || _refreshes > 0)
 {

@@ -21,6 +21,7 @@ public partial class MainWindow : Window
     private const int ZoomStep = 25;
 
     private readonly Library _library;
+    private readonly ResourceDictionary _palette;
     private readonly string? _sessionPath;
     private readonly object _unloaded = new();
     private readonly object _folderMessage = new();
@@ -57,11 +58,17 @@ public partial class MainWindow : Window
             MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes);
         _sessionPath = sessionPath;
         InitializeComponent();
+        _palette = Resources.MergedDictionaries[0];
         FileTree.SizeChanged += (_, _) => RevealSelectedTreeRow();
         _emptyPreview = PreviewPane.Content;
         _searchTimer.Tick += SearchTimerTick;
         RootPath.Text = library.Root;
         WindowSession session = WindowSession.Load(_sessionPath);
+        ThemeSelector.SelectedIndex = session.DarkMode ? 1 : 0;
+        if (session.DarkMode)
+            ApplyTheme();
+
+        ThemeSelector.SelectionChanged += (_, _) => ApplyTheme();
         RestoreWindowLayout(session);
         if (session.SortIndex == 1)
             SortByDate.IsChecked = true;
@@ -113,6 +120,16 @@ public partial class MainWindow : Window
                 }
             }
         };
+    }
+
+    private void ApplyTheme()
+    {
+        bool dark = ThemeSelector.SelectedIndex == 1;
+        string palette = dark ? "Dark" : "Light";
+        _palette.Source = new Uri($"/ApplicationLog.Wpf;component/Themes/{palette}.xaml", UriKind.Relative);
+#pragma warning disable WPF0001 // WPF exposes per-window Fluent theming through this API.
+        ThemeMode = dark ? System.Windows.ThemeMode.Dark : System.Windows.ThemeMode.None;
+#pragma warning restore WPF0001
     }
 
     private void InitializeTree(WindowSession session)
@@ -826,7 +843,7 @@ public partial class MainWindow : Window
         label.Inlines.Add(name);
         if (entry.Alert is string alert)
         {
-            label.Foreground = Brushes.Firebrick;
+            label.SetResourceReference(TextBlock.ForegroundProperty, "AlertBrush");
             label.ToolTip = alert;
             AutomationProperties.SetHelpText(label, alert);
         }
@@ -1500,6 +1517,7 @@ public partial class MainWindow : Window
         double paneWidth = TreeColumn.ActualWidth + PreviewColumn.ActualWidth;
         new WindowSession
         {
+            DarkMode = ThemeSelector.SelectedIndex == 1,
             TreeZoom = _treeZoom,
             PreviewZoom = _previewZoom,
             TreePath = SelectedTreePath ?? _selectionBeforeSearch,
