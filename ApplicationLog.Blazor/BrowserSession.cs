@@ -2,6 +2,7 @@ namespace ApplicationLog;
 
 public sealed class BrowserSession
 {
+    public bool DarkMode { get; set; }
     public int TreeZoom { get; set; } = 100;
     public int PreviewZoom { get; set; } = 100;
     public bool SortByDate { get; set; }

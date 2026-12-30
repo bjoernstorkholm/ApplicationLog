@@ -2,122 +2,127 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Applications" Icon="Assets/ApplicationLog.ico" Width="1180" Height="800" MinWidth="680" MinHeight="420"
-        Background="#EDF2EF" Foreground="#172A2B" FontSize="14"
+        Background="{DynamicResource CanvasBrush}" Foreground="{DynamicResource TextBrush}" FontSize="14"
         PreviewKeyDown="ZoomKeyDown">
     <Window.Resources>
-        <SolidColorBrush x:Key="HeaderGreen" Color="#153C38" />
-        <ControlTemplate x:Key="RejectedFolderExpander" TargetType="ToggleButton">
-            <Grid Background="Transparent" MinWidth="16" MinHeight="16">
-                <Path x:Name="Arrow" Fill="Firebrick" Data="M 0 0 L 5 4 L 0 8 Z"
-                      HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Grid>
-            <ControlTemplate.Triggers>
-                <Trigger Property="IsChecked" Value="True">
-                    <Setter TargetName="Arrow" Property="Data" Value="M 0 0 L 8 0 L 4 5 Z" />
-                </Trigger>
-            </ControlTemplate.Triggers>
-        </ControlTemplate>
-        <Style x:Key="TreeActionMenu" TargetType="ContextMenu">
-            <Setter Property="MinWidth" Value="168" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ContextMenu">
-                        <Border CornerRadius="8" BorderThickness="1" BorderBrush="#B9CBC4" Background="White" Padding="5">
-                            <DockPanel>
-                                <Border DockPanel.Dock="Top" Background="{StaticResource HeaderGreen}" CornerRadius="7,7,0,0"
-                                        Padding="12,7" Margin="-5,-5,-5,4">
-                                    <TextBlock Text="Tree actions" Foreground="White" FontWeight="SemiBold" />
-                                </Border>
-                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                    <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
-                                </ScrollViewer>
-                            </DockPanel>
-                        </Border>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style x:Key="TreeActionItem" TargetType="MenuItem">
-            <Setter Property="Foreground" Value="#193D36" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="MenuItem">
-                        <Border x:Name="Row" Background="Transparent" CornerRadius="5" Padding="12,7">
-                            <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsHighlighted" Value="True">
-                                <Setter TargetName="Row" Property="Background" Value="#DEEFE8" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-            <Style.Triggers>
-                <Trigger Property="Tag" Value="delete">
-                    <Setter Property="Foreground" Value="#982D30" />
-                    <Setter Property="Margin" Value="0,3,0,0" />
-                </Trigger>
-            </Style.Triggers>
-        </Style>
-        <Style x:Key="UploadButton" TargetType="Button">
-            <Setter Property="Background" Value="{StaticResource HeaderGreen}" />
-            <Setter Property="Foreground" Value="White" />
-            <Setter Property="Padding" Value="16,8" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Surface" Background="{TemplateBinding Background}"
-                                BorderBrush="Transparent" BorderThickness="2" CornerRadius="5"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Surface" Property="Background" Value="#20574F" />
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Surface" Property="Background" Value="#102F2C" />
-                            </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Surface" Property="BorderBrush" Value="#A3DCCD" />
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Surface" Property="Opacity" Value="0.55" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style x:Key="SearchWatermark" TargetType="Label">
-            <Setter Property="IsHitTestVisible" Value="False" />
-            <Setter Property="Focusable" Value="False" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Padding" Value="4,0" />
-            <Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}" />
-            <Setter Property="Opacity" Value="0" />
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding Target.Text, RelativeSource={RelativeSource Self}}" Value="">
-                    <Setter Property="Opacity" Value="1" />
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
-        <Style x:Key="SelectablePath" TargetType="TextBox">
-            <Setter Property="IsReadOnly" Value="True" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="0" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Foreground" Value="#465E5A" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="ForceCursor" Value="True" />
-            <EventSetter Event="PreviewMouseLeftButtonDown" Handler="PathMouseDown" />
-            <EventSetter Event="PreviewMouseLeftButtonUp" Handler="PathMouseUp" />
-            <EventSetter Event="PreviewKeyDown" Handler="PathKeyDown" />
-            <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}" />
-        </Style>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Themes/Light.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <SolidColorBrush x:Key="HeaderGreen" Color="#153C38" />
+            <ControlTemplate x:Key="RejectedFolderExpander" TargetType="ToggleButton">
+                <Grid Background="Transparent" MinWidth="16" MinHeight="16">
+                    <Path x:Name="Arrow" Fill="{DynamicResource AlertBrush}" Data="M 0 0 L 5 4 L 0 8 Z"
+                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Grid>
+                <ControlTemplate.Triggers>
+                    <Trigger Property="IsChecked" Value="True">
+                        <Setter TargetName="Arrow" Property="Data" Value="M 0 0 L 8 0 L 4 5 Z" />
+                    </Trigger>
+                </ControlTemplate.Triggers>
+            </ControlTemplate>
+            <Style x:Key="TreeActionMenu" TargetType="ContextMenu">
+                <Setter Property="MinWidth" Value="168" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ContextMenu">
+                            <Border CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource OutlineBrush}" Background="{DynamicResource SurfaceBrush}" Padding="5">
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Top" Background="{StaticResource HeaderGreen}" CornerRadius="7,7,0,0"
+                                            Padding="12,7" Margin="-5,-5,-5,4">
+                                        <TextBlock Text="Tree actions" Foreground="White" FontWeight="SemiBold" />
+                                    </Border>
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                        <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
+                                    </ScrollViewer>
+                                </DockPanel>
+                            </Border>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="TreeActionItem" TargetType="MenuItem">
+                <Setter Property="Foreground" Value="{DynamicResource MenuTextBrush}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="MenuItem">
+                            <Border x:Name="Row" Background="Transparent" CornerRadius="5" Padding="12,7">
+                                <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsHighlighted" Value="True">
+                                    <Setter TargetName="Row" Property="Background" Value="{DynamicResource MenuHoverBrush}" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+                <Style.Triggers>
+                    <Trigger Property="Tag" Value="delete">
+                        <Setter Property="Foreground" Value="{DynamicResource DeleteBrush}" />
+                        <Setter Property="Margin" Value="0,3,0,0" />
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+            <Style x:Key="UploadButton" TargetType="Button">
+                <Setter Property="Background" Value="{StaticResource HeaderGreen}" />
+                <Setter Property="Foreground" Value="White" />
+                <Setter Property="Padding" Value="16,8" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Surface" Background="{TemplateBinding Background}"
+                                    BorderBrush="Transparent" BorderThickness="2" CornerRadius="5"
+                                    Padding="{TemplateBinding Padding}">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Surface" Property="Background" Value="#20574F" />
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="Surface" Property="Background" Value="#102F2C" />
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="Surface" Property="BorderBrush" Value="#A3DCCD" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter TargetName="Surface" Property="Opacity" Value="0.55" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="SearchWatermark" TargetType="Label">
+                <Setter Property="IsHitTestVisible" Value="False" />
+                <Setter Property="Focusable" Value="False" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Padding" Value="4,0" />
+                <Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}" />
+                <Setter Property="Opacity" Value="0" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding Target.Text, RelativeSource={RelativeSource Self}}" Value="">
+                        <Setter Property="Opacity" Value="1" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+            <Style x:Key="SelectablePath" TargetType="TextBox">
+                <Setter Property="IsReadOnly" Value="True" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="ForceCursor" Value="True" />
+                <EventSetter Event="PreviewMouseLeftButtonDown" Handler="PathMouseDown" />
+                <EventSetter Event="PreviewMouseLeftButtonUp" Handler="PathMouseUp" />
+                <EventSetter Event="PreviewKeyDown" Handler="PathKeyDown" />
+                <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}" />
+            </Style>
+        </ResourceDictionary>
     </Window.Resources>
     <Grid>
         <Grid.RowDefinitions>
@@ -125,6 +130,11 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
         <DockPanel Background="{StaticResource HeaderGreen}" LastChildFill="True">
+            <ComboBox x:Name="ThemeSelector" DockPanel.Dock="Right" VerticalAlignment="Center"
+                      Margin="0,0,20,0" MinWidth="76" AutomationProperties.Name="Color theme">
+                <ComboBoxItem Content="Light" />
+                <ComboBoxItem Content="Dark" />
+            </ComboBox>
             <Grid DockPanel.Dock="Right" Width="220" Margin="8,12,24,12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -146,14 +156,14 @@
                 <ColumnDefinition Width="5" />
                 <ColumnDefinition x:Name="PreviewColumn" Width="64*" MinWidth="340" />
             </Grid.ColumnDefinitions>
-            <Border Background="#FAFCFB" Padding="16">
+            <Border Background="{DynamicResource PanelBrush}" Padding="16">
                 <DockPanel x:Name="TreePane" PreviewMouseWheel="TreeZoomWheel" SizeChanged="TreeToolbarSizeChanged">
                     <StackPanel DockPanel.Dock="Top" Grid.IsSharedSizeScope="True">
                         <WrapPanel>
                             <TextBlock x:Name="TreeTitle" Text="Folders and files" FontSize="17"
                                        FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0" />
                             <DockPanel VerticalAlignment="Center">
-                                <TextBlock x:Name="FolderCount" DockPanel.Dock="Left" Foreground="#465E5A"
+                                <TextBlock x:Name="FolderCount" DockPanel.Dock="Left" Foreground="{DynamicResource MutedBrush}"
                                            VerticalAlignment="Center" Margin="0,0,8,0" />
                                 <TextBox x:Name="RootPath" Style="{StaticResource SelectablePath}" TextWrapping="Wrap"
                                          AutomationProperties.Name="Applications folder path" />
@@ -227,7 +237,7 @@
                                         AutomationProperties.Name="Zoom in folder tree" ToolTip="Zoom in folder tree" />
                             </StackPanel>
                         </Grid>
-                        <TextBlock x:Name="FolderMessage" TextWrapping="Wrap" Foreground="#465E5A"
+                        <TextBlock x:Name="FolderMessage" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}"
                                    Visibility="Collapsed" />
                     </StackPanel>
                     <TreeView x:Name="FileTree" Background="Transparent" BorderThickness="0"
@@ -245,9 +255,9 @@
                 </DockPanel>
             </Border>
             <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch"
-                          VerticalAlignment="Stretch" Background="#CBD8D2" />
+                          VerticalAlignment="Stretch" Background="{DynamicResource DividerBrush}" />
             <DockPanel x:Name="DocumentPane" Grid.Column="2" Margin="20" PreviewMouseWheel="PreviewZoomWheel">
-                <Border x:Name="DocumentHeader" DockPanel.Dock="Top" BorderBrush="#CBD8D2"
+                <Border x:Name="DocumentHeader" DockPanel.Dock="Top" BorderBrush="{DynamicResource DividerBrush}"
                         BorderThickness="0,0,0,1" Padding="0,0,0,12" Margin="0,0,0,12"
                         Visibility="Collapsed">
                     <StackPanel>
@@ -257,7 +267,7 @@
                             <Grid>
                                 <TextBox x:Name="DocumentPath" Style="{StaticResource SelectablePath}"
                                          TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.Name="Document path" />
-                                <TextBlock x:Name="MarkedPath" IsHitTestVisible="False" Background="White"
+                                <TextBlock x:Name="MarkedPath" IsHitTestVisible="False" Background="{DynamicResource SurfaceBrush}"
                                            TextWrapping="Wrap" VerticalAlignment="Center" Padding="2,0">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
@@ -291,10 +301,10 @@
                         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                             <TextBlock Text="Document preview" FontSize="18" FontWeight="SemiBold"
                                        HorizontalAlignment="Center" Margin="0,0,0,6" />
-                            <TextBlock Text="Select a file from the folder tree." Foreground="#465E5A" />
+                            <TextBlock Text="Select a file from the folder tree." Foreground="{DynamicResource MutedBrush}" />
                         </StackPanel>
                     </ContentControl>
-                    <Border x:Name="CompanyUploadPane" Visibility="Collapsed" Background="White"
+                    <Border x:Name="CompanyUploadPane" Visibility="Collapsed" Background="{DynamicResource SurfaceBrush}"
                             AllowDrop="True" DragOver="UploadDragOver" Drop="UploadDrop">
                         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="440">
                             <TextBlock x:Name="UploadHeading" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
@@ -308,7 +318,7 @@
             </DockPanel>
         </Grid>
         <Border x:Name="StartupProgress" Grid.RowSpan="2" VerticalAlignment="Center" HorizontalAlignment="Center"
-                Background="White" BorderBrush="#BDC9C7" BorderThickness="1" CornerRadius="4"
+                Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource ProgressBorderBrush}" BorderThickness="1" CornerRadius="4"
                 Padding="14,8" Margin="8" Visibility="Collapsed" IsHitTestVisible="False">
             <StackPanel>
                 <TextBlock x:Name="ProgressCaption" Text="Restoring previous session…" Margin="0,0,0,5" />

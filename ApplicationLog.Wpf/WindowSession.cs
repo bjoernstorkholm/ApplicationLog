@@ -6,6 +6,7 @@ namespace ApplicationLog.Wpf;
 
 internal sealed class WindowSession
 {
+    public bool DarkMode { get; set; }
     public int? TreeZoom { get; set; }
     public int? PreviewZoom { get; set; }
     public string? TreePath { get; set; }

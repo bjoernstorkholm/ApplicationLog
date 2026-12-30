@@ -10,9 +10,9 @@
 table { border-collapse: collapse; }
 
 td {
-    border: 1px solid #dce3e5;
+    border: 1px solid var(--border, #dce3e5);
     padding: .35rem .55rem;
     vertical-align: top;
 }
 
-.word-empty { color: #52645f; }
+.word-empty { color: var(--muted, #52645f); }

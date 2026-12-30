@@ -50,6 +50,21 @@ def verify_startup_progress(browser, url, root):
             page.close()
 
 
+def verify_theme(page):
+    selector = page.get_by_role("combobox", name="Color theme")
+    expect(selector).to_have_value("light")
+    for theme, background in (("dark", "rgb(0, 0, 0)"), ("light", "rgb(243, 245, 247)")):
+        selector.select_option(theme)
+        expect(page.locator("html")).to_have_css("background-color", background)
+        page.wait_for_function("""dark => Object.keys(localStorage).some(key =>
+            key.startsWith('ApplicationLog:session:') &&
+            JSON.parse(localStorage[key])?.state?.darkMode === dark)""", arg=theme == "dark")
+        page.reload()
+        expect(selector).to_be_enabled()
+        expect(selector).to_have_value(theme)
+        expect(page.locator("html")).to_have_css("background-color", background)
+
+
 def verify_startup(page):
     folder = page.locator(".tree-pane-scroll").get_by_role("button", name="Company", exact=False)
     nested = page.locator('.tree-row[data-tree-path="Company/Interview"]')
@@ -415,6 +430,7 @@ def main():
                 page = browser.new_page()
                 page.goto(url)
                 expect(page.get_by_role("link", name=root, exact=True)).to_be_visible()
+                verify_theme(page)
                 query = page.get_by_label("Search names and document text")
                 query.fill("fixture")
                 expect(page.locator('[data-tree-path="Archive"]')).to_have_count(0)

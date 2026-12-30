@@ -12,6 +12,36 @@ namespace ApplicationLog.Tests;
 public sealed class WpfTreeSearchTests
 {
     [Fact]
+    public void ThemeSelectorRecolorsTheWindowAndRestoresTheChoiceOnRestart()
+    {
+        using TestDirectory documents = new();
+        using TestDirectory settings = new();
+        string sessionPath = Path.Combine(settings.Path, "session.json");
+        RunOnStaThread(() =>
+        {
+            foreach (int previousChoice in new[] { 0, 1, 0 })
+            {
+                MainWindow window = new(new Library(documents.Path), sessionPath);
+                try
+                {
+                    window.Show();
+                    window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                    ComboBox selector = Assert.IsType<ComboBox>(window.FindName("ThemeSelector"));
+                    Assert.Equal(previousChoice, selector.SelectedIndex);
+                    int nextChoice = 1 - previousChoice;
+                    selector.SelectedIndex = nextChoice;
+                    System.Windows.Media.SolidColorBrush background = Assert.IsType<System.Windows.Media.SolidColorBrush>(window.Background);
+                    Assert.Equal(nextChoice == 1 ? "#FF000000" : "#FFEDF2EF", background.Color.ToString());
+                }
+                finally
+                {
+                    window.Close();
+                }
+            }
+        });
+    }
+
+    [Fact]
     public void TextEditorShowsLogicalPositionAlongsideSaveStatus()
     {
         using TestDirectory fixture = new();

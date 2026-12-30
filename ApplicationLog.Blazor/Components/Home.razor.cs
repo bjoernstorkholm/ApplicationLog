@@ -51,6 +51,16 @@ public partial class Home : IAsyncDisposable
 
     private FileEntry[] VisibleEntries => ApplicationFiles.FilterBySearchPaths(_entries, _searchPaths);
 
+    private string Theme
+    {
+        get => _state.DarkMode ? "dark" : "light";
+        set
+        {
+            _state.DarkMode = value == "dark";
+            _savePending = true;
+        }
+    }
+
     private string Query => (_state.FreeText ?? "").Trim();
     private bool Searching => Query.Length > 0 || !string.IsNullOrWhiteSpace(SearchText);
     private string SearchText => _state.SearchText ?? "";
